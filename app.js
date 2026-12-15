@@ -46,8 +46,16 @@
     ];
   }
 
+  // 서버가 Date.toString() 형태로 내려준 날짜도 YYYY-MM-DD 로 되돌린다
+  function toIso(v) {
+    v = String(v || "");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    var d = new Date(v);
+    return isNaN(d) ? "" : iso(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
   function normalize(list) {
-    return (list || []).filter(function (e) { return e && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.start); })
+    return (list || []).map(function (e) { return e && Object.assign({}, e, { start: toIso(e.start), end: toIso(e.end) }); }).filter(function (e) { return e && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.start); })
       .map(function (e) {
         var end = /^\d{4}-\d{2}-\d{2}$/.test(e.end) && e.end >= e.start ? e.end : "";
         return { id: String(e.id), title: String(e.title), start: e.start, end: end, org: String(e.org || ""), link: String(e.link || ""), memo: String(e.memo || "") };

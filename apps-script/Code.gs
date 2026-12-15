@@ -93,7 +93,8 @@ function sheet_() {
 }
 
 function dateStr_(v) {
-  if (v instanceof Date) {
+  // instanceof Date 는 Apps Script에서 실패하는 경우가 있어 toString 으로 판별한다
+  if (Object.prototype.toString.call(v) === '[object Date]') {
     return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   }
   return String(v || '');
@@ -135,6 +136,9 @@ function addEvent_(ev) {
   sheet_().appendRow([
     id, title, start, end, clean_(ev.org, 60), link.substring(0, 500), clean_(ev.memo, 500), new Date()
   ]);
+  // 시트가 날짜 문자열을 날짜 형식으로 바꾸지 않도록 새 행의 날짜 칸을 텍스트로 고정
+  var row = sheet_().getLastRow();
+  sheet_().getRange(row, 3, 1, 2).setNumberFormat('@').setValues([[start, end]]);
   return json_({ ok: true, id: id });
 }
 
