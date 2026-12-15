@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장학소식 캘린더</title>
+<meta name="description" content="장학 소식을 달력으로 한눈에 확인하세요.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand" id="logo" title="장학소식 캘린더">
+    <span class="brand-mark" aria-hidden="true">🎓</span>
+    <h1>장학소식 캘린더</h1>
+  </div>
+  <p class="top-sub">신청 기간과 마감일을 달력에서 확인하세요.</p>
+</header>
+
+<div id="demoBanner" class="banner" hidden>
+  데모 모드입니다. <code>config.js</code>에 Apps Script 주소를 넣으면 실제 데이터가 연결됩니다.
+</div>
+<div id="errBanner" class="banner err" hidden></div>
+
+<main class="wrap">
+  <section class="cal" aria-label="달력">
+    <div class="cal-head">
+      <button class="icon-btn" id="prev" aria-label="이전 달">‹</button>
+      <h2 id="monthLabel"></h2>
+      <button class="icon-btn" id="next" aria-label="다음 달">›</button>
+      <button class="ghost-btn" id="today">오늘</button>
+    </div>
+    <div class="dow" aria-hidden="true">
+      <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span><i class="dot upcoming"></i>예정</span>
+      <span><i class="dot ongoing"></i>접수 중</span>
+      <span><i class="dot soon"></i>마감 임박(3일 이내)</span>
+      <span><i class="dot past"></i>종료</span>
+    </div>
+  </section>
+
+  <aside class="agenda" aria-label="장학 목록">
+    <div class="agenda-head">
+      <h3 id="agendaTitle"></h3>
+      <button class="ghost-btn" id="clearDay" hidden>이 달 전체 보기</button>
+    </div>
+    <ul id="agendaList"></ul>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span id="adminBadge" hidden>관리자 모드 · <button class="link-btn" id="logout">나가기</button></span>
+  <span class="foot-note">신청 전 반드시 각 기관의 공식 공지를 확인하세요.</span>
+</footer>
+
+<!-- 상세 -->
+<dialog id="detailDlg">
+  <form method="dialog" class="dlg">
+    <h3 id="dTitle"></h3>
+    <dl id="dBody"></dl>
+    <div class="dlg-actions">
+      <button type="button" class="danger-btn" id="dDelete" hidden>삭제</button>
+      <span class="spacer"></span>
+      <button class="ghost-btn" value="close">닫기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 비밀번호 -->
+<dialog id="pwDlg">
+  <form class="dlg" id="pwForm" autocomplete="off">
+    <h3>관리자 확인</h3>
+    <label>비밀번호
+      <input type="password" id="pwInput" required autocomplete="off">
+    </label>
+    <p class="msg" id="pwMsg" role="alert"></p>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="ghost-btn" data-close>취소</button>
+      <button class="primary-btn" id="pwSubmit">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 입력 폼 -->
+<dialog id="addDlg">
+  <form class="dlg" id="addForm">
+    <h3>장학 정보 추가</h3>
+    <label>제목 *
+      <input id="fTitle" maxlength="100" required placeholder="예) 2027학년도 1학기 국가장학금 신청">
+    </label>
+    <div class="row">
+      <label>시작일 *
+        <input type="date" id="fStart" required>
+      </label>
+      <label>마감일
+        <input type="date" id="fEnd">
+      </label>
+    </div>
+    <label>기관·재단
+      <input id="fOrg" maxlength="60" placeholder="예) 한국장학재단">
+    </label>
+    <label>안내 링크
+      <input type="url" id="fLink" placeholder="https://">
+    </label>
+    <label>메모
+      <textarea id="fMemo" rows="3" maxlength="500" placeholder="대상, 금액, 제출 서류 등"></textarea>
+    </label>
+    <p class="msg" id="addMsg" role="alert"></p>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="ghost-btn" data-close>닫기</button>
+      <button class="primary-btn" id="addSubmit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

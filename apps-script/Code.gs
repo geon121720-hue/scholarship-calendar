@@ -1,0 +1,158 @@
+/**
+ * 장학소식 캘린더 - Google Apps Script 서버 코드
+ *
+ * 비밀번호는 코드에 쓰지 않는다. (저장소가 공개이므로)
+ * Apps Script 편집기 > 프로젝트 설정 > 스크립트 속성 에서
+ *   ADMIN_PASSWORD = 원하는 비밀번호
+ * 를 추가한다.
+ */
+
+var SHEET_NAME = 'events';
+var HEADERS = ['id', 'title', 'start', 'end', 'org', 'link', 'memo', 'createdAt'];
+var MAX_FAILS = 5;             // 연속 실패 허용 횟수
+var LOCK_MINUTES = 10;         // 초과 시 잠금 시간
+
+function doGet() {
+  return json_({ ok: true, events: readAll_() });
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var body;
+    try { body = JSON.parse(e.postData.contents); }
+    catch (err) { return json_({ ok: false, error: 'bad_request' }); }
+
+    var auth = checkPassword_(body.password);
+    if (auth !== 'ok') return json_({ ok: false, error: auth });
+
+    switch (body.action) {
+      case 'auth':
+        return json_({ ok: true });
+      case 'add':
+        return addEvent_(body.event);
+      case 'delete':
+        return deleteEvent_(body.id);
+      default:
+        return json_({ ok: false, error: 'bad_action' });
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- 인증 ---------- */
+
+function checkPassword_(input) {
+  var props = PropertiesService.getScriptProperties();
+  var real = props.getProperty('ADMIN_PASSWORD');
+  if (!real) return 'not_configured';
+
+  var now = Date.now();
+  var lockedUntil = Number(props.getProperty('LOCKED_UNTIL') || 0);
+  if (lockedUntil > now) return 'locked';
+
+  if (typeof input === 'string' && safeEqual_(input, real)) {
+    props.deleteProperty('FAILS');
+    return 'ok';
+  }
+
+  var fails = Number(props.getProperty('FAILS') || 0) + 1;
+  if (fails >= MAX_FAILS) {
+    props.setProperty('LOCKED_UNTIL', String(now + LOCK_MINUTES * 60 * 1000));
+    props.deleteProperty('FAILS');
+  } else {
+    props.setProperty('FAILS', String(fails));
+  }
+  return 'bad_password';
+}
+
+function safeEqual_(a, b) {
+  var diff = a.length ^ b.length;
+  var n = Math.max(a.length, b.length);
+  for (var i = 0; i < n; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+/* ---------- 데이터 ---------- */
+
+function sheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.appendRow(HEADERS);
+    sh.setFrozenRows(1);
+    // 날짜가 자동으로 Date 형식으로 바뀌지 않도록 텍스트 서식 지정
+    sh.getRange('C:D').setNumberFormat('@');
+  }
+  return sh;
+}
+
+function dateStr_(v) {
+  if (v instanceof Date) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(v || '');
+}
+
+function readAll_() {
+  var sh = sheet_();
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var rows = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  return rows.filter(function (r) { return r[0] && r[1]; }).map(function (r) {
+    return {
+      id: String(r[0]), title: String(r[1]), start: dateStr_(r[2]), end: dateStr_(r[3]),
+      org: String(r[4] || ''), link: String(r[5] || ''), memo: String(r[6] || '')
+    };
+  });
+}
+
+function clean_(v, max) {
+  var s = String(v == null ? '' : v).trim().substring(0, max);
+  // 스프레드시트 수식 주입 방지: 수식 문자로 시작하면 앞에 ' 를 붙인다
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function addEvent_(ev) {
+  if (!ev) return json_({ ok: false, error: 'invalid', message: '내용이 없습니다.' });
+  var title = clean_(ev.title, 100);
+  var start = String(ev.start || '');
+  var end = String(ev.end || '');
+  var link = String(ev.link || '').trim();
+  var re = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!title) return json_({ ok: false, error: 'invalid', message: '제목이 필요합니다.' });
+  if (!re.test(start)) return json_({ ok: false, error: 'invalid', message: '시작일 형식이 올바르지 않습니다.' });
+  if (end && (!re.test(end) || end < start)) return json_({ ok: false, error: 'invalid', message: '마감일이 올바르지 않습니다.' });
+  if (link && !/^https?:\/\//i.test(link)) return json_({ ok: false, error: 'invalid', message: '링크는 http(s)로 시작해야 합니다.' });
+
+  var id = Utilities.getUuid().substring(0, 8);
+  sheet_().appendRow([
+    id, title, start, end, clean_(ev.org, 60), link.substring(0, 500), clean_(ev.memo, 500), new Date()
+  ]);
+  return json_({ ok: true, id: id });
+}
+
+function deleteEvent_(id) {
+  var sh = sheet_();
+  var last = sh.getLastRow();
+  if (last < 2 || !id) return json_({ ok: false, error: 'not_found' });
+  var ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(id)) {
+      sh.deleteRow(i + 2);
+      return json_({ ok: true });
+    }
+  }
+  return json_({ ok: false, error: 'not_found' });
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
