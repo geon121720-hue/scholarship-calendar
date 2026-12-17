@@ -126,7 +126,9 @@
         var chip = document.createElement("button");
         chip.type = "button";
         chip.className = "chip " + statusOf(ev);
-        chip.textContent = ev.title;
+        // 기간이 이어지는 일정은 시작일과 매주 첫날에만 제목을 보여 준다
+        chip.textContent = (day === ev.start || dow === 0 || i === 0) ? ev.title : " ";
+        chip.setAttribute("aria-label", ev.title);
         chip.title = ev.title;
         chip.addEventListener("click", function (e) { e.stopPropagation(); openDetail(ev); });
         cell.appendChild(chip);
