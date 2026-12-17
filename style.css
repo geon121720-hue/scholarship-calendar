@@ -52,6 +52,9 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .brand-mark::before { left: 0; top: 0; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
 .brand-mark::after { right: 0; bottom: 0; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
 .brand-mark b { position: absolute; inset: 9px; border-radius: 6px; background: linear-gradient(135deg, #ff8a3d, var(--brand-deep)); transform: skewX(-8deg); }
+.brand-mark img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #fff; box-shadow: 0 4px 12px rgba(226,110,40,.25); }
+.brand-mark.has-logo { width: 46px; height: 46px; }
+.brand-mark.has-logo::before, .brand-mark.has-logo::after, .brand-mark.has-logo b { display: none; }
 .top-sub { margin: 8px 0 0; color: #7a5f4a; font-size: 15px; }
 
 .banner { max-width: 1100px; margin: 14px auto 0; padding: 10px 14px; background: #fff3d6; border: 1px solid #f3d99a; border-radius: 12px; font-size: 13px; }
@@ -78,11 +81,12 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .dow .sun, .day.sun .num { color: #d6336c; }
 .dow .sat, .day.sat .num { color: #3b82c4; }
 
-.grid { gap: 4px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.week { position: relative; min-height: 98px; }
+.week-bg { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .day {
-  min-height: 98px; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
-  text-align: left; display: flex; flex-direction: column; gap: 3px; overflow: hidden; font: inherit; color: inherit;
-  transition: background .15s, border-color .15s, transform .15s;
+  padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: left;
+  overflow: hidden; font: inherit; color: inherit; transition: background .15s, border-color .15s;
 }
 .day:hover { background: var(--cream); border-color: var(--peach); }
 .day.other { background: #fdfaf7; border-color: #f7eee6; }
@@ -92,15 +96,25 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .day.today { background: #fff5ec; border-color: var(--peach); }
 .day.today .num { background: var(--brand); color: #fff; }
 
-.chip {
-  display: block; width: 100%; text-align: left; border: 0; border-radius: 7px; padding: 2px 6px;
-  font-size: 11px; font-weight: 600; line-height: 1.5; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* 일정 띠: 날짜 칸 위를 가로질러 이어진다. 빈 곳 클릭은 아래 날짜 칸으로 통과 */
+.week-bars {
+  position: relative; z-index: 1; pointer-events: none; display: grid; align-content: start;
+  grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 4px; grid-auto-rows: 22px; row-gap: 3px; padding: 32px 0 8px;
+}
+.bar {
+  pointer-events: auto; display: block; min-width: 0; height: 22px; border: 0; border-radius: 0; padding: 0 8px; text-align: left;
+  font-size: 11.5px; font-weight: 700; line-height: 22px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: var(--upcoming);
 }
-.chip.ongoing { background: var(--ongoing); }
-.chip.soon { background: var(--soon); }
-.chip.past { background: var(--past); }
-.more { font-size: 11px; color: var(--muted); padding-left: 4px; font-weight: 600; }
+.bar.starts { margin-left: 3px; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+.bar.ends { margin-right: 3px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+.bar:not(.starts) { margin-left: -3px; padding-left: 11px; }
+.bar:not(.ends) { margin-right: -3px; }
+.bar.ongoing { background: var(--ongoing); }
+.bar.soon { background: var(--soon); }
+.bar.past { background: var(--past); }
+.bar:hover { filter: brightness(1.08); }
+.more { pointer-events: none; font-size: 11px; color: var(--muted); padding-left: 6px; font-weight: 700; line-height: 18px; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--upcoming); }
@@ -154,8 +168,14 @@ dialog::backdrop { background: rgba(60,30,10,.45); }
   .top { padding: 26px 16px 60px; }
   .cal, .agenda { padding: 12px; border-radius: 18px; }
   .grid { gap: 2px; }
-  .day { min-height: 62px; padding: 3px; border-radius: 10px; }
-  /* 좁은 화면에서는 글자 대신 색 막대만 표시하고, 아래 목록에서 확인 */
-  .chip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; }
-  .more { font-size: 10px; padding: 0; }
+  .week { min-height: 64px; }
+  .week-bg { gap: 2px; }
+  .day { padding: 3px; border-radius: 10px; }
+  /* 좁은 화면에서는 글자 대신 색 띠만 표시하고, 아래 목록에서 확인 */
+  .week-bars { column-gap: 2px; grid-auto-rows: 6px; row-gap: 2px; padding: 28px 0 6px; }
+  .bar { height: 6px; padding: 0; font-size: 0; line-height: 0; }
+  .bar.starts { margin-left: 1px; border-radius: 3px 0 0 3px; } .bar.ends { margin-right: 1px; border-radius: 0 3px 3px 0; }
+  .bar.starts.ends { border-radius: 3px; }
+  .bar:not(.starts) { margin-left: -2px; padding: 0; } .bar:not(.ends) { margin-right: -2px; }
+  .more { font-size: 9px; padding: 0 0 0 2px; line-height: 8px; }
 }

@@ -106,39 +106,69 @@
     var startDay = addDays(iso(state.year, state.month, 1), -first.getDay());
     var weeks = Math.ceil((first.getDay() + new Date(state.year, state.month + 1, 0).getDate()) / 7);
     var today = todayIso();
+    var MAX_LANES = 4;
+    // 시작일이 빠른 순, 같으면 긴 일정 먼저 → 같은 일정은 주마다 비슷한 줄에 놓인다
+    var sorted = state.events.slice().sort(function (a, b) {
+      return a.start < b.start ? -1 : a.start > b.start ? 1 : (endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0);
+    });
 
-    for (var i = 0; i < weeks * 7; i++) {
-      var day = addDays(startDay, i);
-      var p = day.split("-");
-      var dow = i % 7;
-      var cell = document.createElement("div");
-      cell.className = "day" + (+p[1] - 1 !== state.month ? " other" : "") + (day === today ? " today" : "") +
-        (day === state.selected ? " selected" : "") + (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
-      cell.tabIndex = 0;
-      cell.setAttribute("role", "button");
-      cell.dataset.day = day;
-      var num = document.createElement("span");
-      num.className = "num"; num.textContent = +p[2];
-      cell.appendChild(num);
+    for (var w = 0; w < weeks; w++) {
+      var ws = addDays(startDay, w * 7), we = addDays(ws, 6);
+      var week = document.createElement("div");
+      week.className = "week";
 
-      var evs = eventsOn(day), MAX = 3;
-      evs.slice(0, MAX).forEach(function (ev) {
-        var chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "chip " + statusOf(ev);
-        // 기간이 이어지는 일정은 시작일과 매주 첫날에만 제목을 보여 준다
-        chip.textContent = (day === ev.start || dow === 0 || i === 0) ? ev.title : " ";
-        chip.setAttribute("aria-label", ev.title);
-        chip.title = ev.title;
-        chip.addEventListener("click", function (e) { e.stopPropagation(); openDetail(ev); });
-        cell.appendChild(chip);
-      });
-      if (evs.length > MAX) {
-        var more = document.createElement("span");
-        more.className = "more"; more.textContent = "+" + (evs.length - MAX);
-        cell.appendChild(more);
+      // 배경: 날짜 칸 7개
+      var bg = document.createElement("div");
+      bg.className = "week-bg";
+      for (var d = 0; d < 7; d++) {
+        var day = addDays(ws, d);
+        var p = day.split("-");
+        var cell = document.createElement("div");
+        cell.className = "day" + (+p[1] - 1 !== state.month ? " other" : "") + (day === today ? " today" : "") +
+          (day === state.selected ? " selected" : "") + (d === 0 ? " sun" : d === 6 ? " sat" : "");
+        cell.tabIndex = 0;
+        cell.setAttribute("role", "button");
+        cell.dataset.day = day;
+        var num = document.createElement("span");
+        num.className = "num"; num.textContent = +p[2];
+        cell.appendChild(num);
+        bg.appendChild(cell);
       }
-      grid.appendChild(cell);
+      week.appendChild(bg);
+
+      // 일정 띠: 주 안에서 시작 칸~끝 칸을 하나의 막대로 잇는다
+      var bars = document.createElement("div");
+      bars.className = "week-bars";
+      var laneEnd = [];           // 줄별 마지막으로 차지한 칸 번호
+      var hidden = [0, 0, 0, 0, 0, 0, 0];
+      sorted.forEach(function (ev) {
+        if (ev.start > we || endOf(ev) < ws) return;
+        var s0 = Math.max(0, diffDays(ws, ev.start));
+        var e0 = Math.min(6, diffDays(ws, endOf(ev)));
+        var lane = 0;
+        while (lane < laneEnd.length && laneEnd[lane] >= s0) lane++;
+        laneEnd[lane] = e0;
+        if (lane >= MAX_LANES) { for (var c = s0; c <= e0; c++) hidden[c]++; return; }
+        var bar = document.createElement("button");
+        bar.type = "button";
+        bar.className = "bar " + statusOf(ev) + (ev.start >= ws ? " starts" : "") + (endOf(ev) <= we ? " ends" : "");
+        bar.style.gridColumn = (s0 + 1) + " / " + (e0 + 2);
+        bar.style.gridRow = String(lane + 1);
+        bar.textContent = ev.title;
+        bar.title = ev.title;
+        bar.addEventListener("click", function (e) { e.stopPropagation(); openDetail(ev); });
+        bars.appendChild(bar);
+      });
+      hidden.forEach(function (n, c) {
+        if (!n) return;
+        var more = document.createElement("span");
+        more.className = "more"; more.textContent = "+" + n;
+        more.style.gridColumn = String(c + 1);
+        more.style.gridRow = String(MAX_LANES + 1);
+        bars.appendChild(more);
+      });
+      week.appendChild(bars);
+      grid.appendChild(week);
     }
     renderAgenda();
   }
