@@ -102,14 +102,15 @@ button { font: inherit; cursor: pointer; color: inherit; }
   grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 4px; grid-auto-rows: 22px; row-gap: 3px; padding: 32px 0 8px;
 }
 .bar {
-  pointer-events: auto; display: block; min-width: 0; height: 22px; border: 0; border-radius: 0; padding: 0 8px; text-align: left;
+  pointer-events: auto; display: block; min-width: 0; height: 22px; border: 0; padding: 0 9px; text-align: left;
   font-size: 11.5px; font-weight: 700; line-height: 22px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: var(--upcoming);
+  /* 띠의 양 끝은 항상 날짜 칸 안쪽(3px)에서 둥글게 끝난다 → 달력 칸 경계와 정확히 맞는다 */
+  margin: 0 3px; border-radius: 999px;
 }
-.bar.starts { margin-left: 3px; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
-.bar.ends { margin-right: 3px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
-.bar:not(.starts) { margin-left: -3px; padding-left: 11px; }
-.bar:not(.ends) { margin-right: -3px; }
+/* 다음/이전 주로 이어지는 쪽은 칸 가장자리까지 채우고 모서리를 평평하게 */
+.bar:not(.starts) { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 12px; }
+.bar:not(.ends) { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .bar.ongoing { background: var(--ongoing); }
 .bar.soon { background: var(--soon); }
 .bar.past { background: var(--past); }
@@ -173,9 +174,7 @@ dialog::backdrop { background: rgba(60,30,10,.45); }
   .day { padding: 3px; border-radius: 10px; }
   /* 좁은 화면에서는 글자 대신 색 띠만 표시하고, 아래 목록에서 확인 */
   .week-bars { column-gap: 2px; grid-auto-rows: 6px; row-gap: 2px; padding: 28px 0 6px; }
-  .bar { height: 6px; padding: 0; font-size: 0; line-height: 0; }
-  .bar.starts { margin-left: 1px; border-radius: 3px 0 0 3px; } .bar.ends { margin-right: 1px; border-radius: 0 3px 3px 0; }
-  .bar.starts.ends { border-radius: 3px; }
-  .bar:not(.starts) { margin-left: -2px; padding: 0; } .bar:not(.ends) { margin-right: -2px; }
+  .bar { height: 6px; padding: 0; font-size: 0; line-height: 0; margin: 0 1px; }
+  .bar:not(.starts) { margin-left: 0; padding: 0; } .bar:not(.ends) { margin-right: 0; }
   .more { font-size: 9px; padding: 0 0 0 2px; line-height: 8px; }
 }
