@@ -66,6 +66,13 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .wrap { max-width: 1100px; margin: -44px auto 0; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; position: relative; }
 .cal, .agenda { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
 
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.filters[hidden] { display: none; }
+.filters button { border: 1px solid var(--line); background: var(--cream); border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.filters button:hover { background: var(--brand-soft); border-color: var(--peach); }
+.filters button[aria-pressed="true"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, #ff8a3d, var(--brand-deep)); box-shadow: 0 6px 14px rgba(242,106,27,.28); }
+.filters-note { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.tag { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-deep); font-size: 11px; font-weight: 800; line-height: 18px; vertical-align: 1px; }
 .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .cal-head h2 { flex: 1; text-align: center; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
 .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--cream); font-size: 20px; line-height: 1; }
@@ -147,8 +154,8 @@ dialog::backdrop { background: rgba(60,30,10,.45); }
 .dlg { padding: 24px 22px 20px; display: grid; gap: 12px; border-top: 6px solid var(--brand); }
 .dlg h3 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
 .dlg label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.dlg input, .dlg textarea { font: inherit; font-weight: 400; color: var(--ink); border: 1px solid var(--line); background: var(--cream); border-radius: 12px; padding: 10px 12px; width: 100%; }
-.dlg input:focus, .dlg textarea:focus { outline: 2px solid var(--brand); outline-offset: -1px; background: #fff; }
+.dlg input, .dlg textarea, .dlg select { font: inherit; font-weight: 400; color: var(--ink); border: 1px solid var(--line); background: var(--cream); border-radius: 12px; padding: 10px 12px; width: 100%; }
+.dlg input:focus, .dlg textarea:focus, .dlg select:focus { outline: 2px solid var(--brand); outline-offset: -1px; background: #fff; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dlg-actions { display: flex; gap: 8px; align-items: center; }
 .spacer { flex: 1; }

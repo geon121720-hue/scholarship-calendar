@@ -2,12 +2,22 @@
   "use strict";
 
   var API = (window.CONFIG && window.CONFIG.API_URL || "").trim();
-  var DEMO = !API;
+  var DEMO = !API || /[?&]demo\b/.test(location.search);
   var CACHE_KEY = "scholar_events_cache_v1";
   var DEMO_KEY = "scholar_demo_events_v1";
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { events: [], year: 0, month: 0, selected: null, password: null };
+  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false };
+  var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
+  var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
+  function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
+  // 필터: t=등록금 지원, n=등록금 외 지원. 둘 다 해당하는 장학은 양쪽에 표시
+  function matches(ev) {
+    if (state.filter === "all") return true;
+    if (ev.category === CAT_B) return true;
+    return state.filter === "t" ? ev.category === CAT_T : ev.category === CAT_N;
+  }
+  function shown() { return state.events.filter(matches); }
 
   /* ---------- 날짜 유틸 (모두 "YYYY-MM-DD" 문자열로 다룬다) ---------- */
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -40,9 +50,9 @@
   function sampleEvents() {
     var t = todayIso();
     return [
-      { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다." },
-      { id: "s2", title: "교내 성적우수 장학금 신청", start: addDays(t, 3), end: addDays(t, 14), org: "학생지원팀", link: "", memo: "샘플 데이터입니다." },
-      { id: "s3", title: "지역 인재 장학생 선발", start: addDays(t, 8), end: "", org: "○○재단", link: "", memo: "샘플 데이터입니다." }
+      { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다.", category: CAT_T },
+      { id: "s2", title: "교내 성적우수 장학금 신청", start: addDays(t, 3), end: addDays(t, 14), org: "학생지원팀", link: "", memo: "샘플 데이터입니다.", category: CAT_B },
+      { id: "s3", title: "지역 인재 장학생 선발", start: addDays(t, 8), end: "", org: "○○재단", link: "", memo: "샘플 데이터입니다.", category: CAT_N }
     ];
   }
 
@@ -58,7 +68,7 @@
     return (list || []).map(function (e) { return e && Object.assign({}, e, { start: toIso(e.start), end: toIso(e.end) }); }).filter(function (e) { return e && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.start); })
       .map(function (e) {
         var end = /^\d{4}-\d{2}-\d{2}$/.test(e.end) && e.end >= e.start ? e.end : "";
-        return { id: String(e.id), title: String(e.title), start: e.start, end: end, org: String(e.org || ""), link: String(e.link || ""), memo: String(e.memo || "") };
+        return { id: String(e.id), title: String(e.title), start: e.start, end: end, org: String(e.org || ""), link: String(e.link || ""), memo: String(e.memo || ""), category: cleanCat(e.category) };
       })
       .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
   }
@@ -95,10 +105,13 @@
 
   /* ---------- 렌더링 ---------- */
   function eventsOn(day) {
-    return state.events.filter(function (e) { return e.start <= day && day <= endOf(e); });
+    return shown().filter(function (e) { return e.start <= day && day <= endOf(e); });
   }
 
   function render() {
+    state.hasCat = state.events.some(function (e) { return e.category; });
+    $("filters").hidden = !state.hasCat;
+    Array.prototype.forEach.call(document.querySelectorAll("#filters [data-f]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)); });
     $("monthLabel").textContent = state.year + "년 " + (state.month + 1) + "월";
     var grid = $("grid");
     grid.textContent = "";
@@ -108,7 +121,7 @@
     var today = todayIso();
     var MAX_LANES = 4;
     // 시작일이 빠른 순, 같으면 긴 일정 먼저 → 같은 일정은 주마다 비슷한 줄에 놓인다
-    var sorted = state.events.slice().sort(function (a, b) {
+    var sorted = shown().sort(function (a, b) {
       return a.start < b.start ? -1 : a.start > b.start ? 1 : (endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0);
     });
 
@@ -184,7 +197,7 @@
     } else {
       var ms = iso(state.year, state.month, 1);
       var me = iso(state.year, state.month, new Date(state.year, state.month + 1, 0).getDate());
-      items = state.events.filter(function (e) { return e.start <= me && endOf(e) >= ms; });
+      items = shown().filter(function (e) { return e.start <= me && endOf(e) >= ms; });
       title = (state.month + 1) + "월 장학 소식 " + items.length + "건";
       $("clearDay").hidden = true;
     }
@@ -201,7 +214,9 @@
       li.className = st;
       var b = document.createElement("button");
       b.type = "button";
-      var t = document.createElement("div"); t.className = "a-title"; t.textContent = ev.title;
+      var t = document.createElement("div"); t.className = "a-title";
+      if (ev.category) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = CAT_SHORT[ev.category]; t.appendChild(tag); }
+      t.appendChild(document.createTextNode(ev.title));
       var m = document.createElement("div"); m.className = "a-meta";
       m.textContent = fmtRange(ev) + " · " + STATUS_LABEL[st] + (ev.org ? " · " + ev.org : "");
       b.appendChild(t); b.appendChild(m);
@@ -232,6 +247,7 @@
     }
     row("기간", fmtRange(ev));
     row("상태", STATUS_LABEL[statusOf(ev)]);
+    row("구분", ev.category);
     row("기관", ev.org);
     row("링크", ev.link, true);
     row("메모", ev.memo);
@@ -279,7 +295,7 @@
     e.preventDefault();
     var ev = {
       title: $("fTitle").value.trim(), start: $("fStart").value, end: $("fEnd").value,
-      org: $("fOrg").value.trim(), link: $("fLink").value.trim(), memo: $("fMemo").value.trim()
+      org: $("fOrg").value.trim(), category: $("fCat").value, link: $("fLink").value.trim(), memo: $("fMemo").value.trim()
     };
     var msg = $("addMsg"), btn = $("addSubmit");
     if (ev.end && ev.end < ev.start) { msg.className = "msg"; msg.textContent = "마감일은 시작일 이후여야 합니다."; return; }
@@ -367,6 +383,13 @@
 
   document.querySelectorAll("[data-close]").forEach(function (b) {
     b.addEventListener("click", function () { b.closest("dialog").close(); });
+  });
+
+  $("filters").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-f]");
+    if (!b) return;
+    state.filter = b.dataset.f;
+    render();
   });
 
   /* ---------- 시작 ---------- */

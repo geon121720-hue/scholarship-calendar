@@ -8,7 +8,8 @@
  */
 
 var SHEET_NAME = 'events';
-var HEADERS = ['id', 'title', 'start', 'end', 'org', 'link', 'memo', 'createdAt'];
+var HEADERS = ['id', 'title', 'start', 'end', 'org', 'link', 'memo', 'createdAt', 'category'];
+var CATEGORIES = ['등록금지원', '등록금외지원', '등록금지원+등록금외지원'];
 var MAX_FAILS = 5;             // 연속 실패 허용 횟수
 var LOCK_MINUTES = 10;         // 초과 시 잠금 시간
 
@@ -108,7 +109,8 @@ function readAll_() {
   return rows.filter(function (r) { return r[0] && r[1]; }).map(function (r) {
     return {
       id: String(r[0]), title: String(r[1]), start: dateStr_(r[2]), end: dateStr_(r[3]),
-      org: String(r[4] || ''), link: String(r[5] || ''), memo: String(r[6] || '')
+      org: String(r[4] || ''), link: String(r[5] || ''), memo: String(r[6] || ''),
+      category: String(r[8] || '')
     };
   });
 }
@@ -132,9 +134,12 @@ function addEvent_(ev) {
   if (end && (!re.test(end) || end < start)) return json_({ ok: false, error: 'invalid', message: '마감일이 올바르지 않습니다.' });
   if (link && !/^https?:\/\//i.test(link)) return json_({ ok: false, error: 'invalid', message: '링크는 http(s)로 시작해야 합니다.' });
 
+  var category = String(ev.category || '').replace(/\s+/g, '');
+  if (CATEGORIES.indexOf(category) < 0) return json_({ ok: false, error: 'invalid', message: '구분(등록금지원/등록금외지원/둘 다)을 선택하세요.' });
+
   var id = Utilities.getUuid().substring(0, 8);
   sheet_().appendRow([
-    id, title, start, end, clean_(ev.org, 60), link.substring(0, 500), clean_(ev.memo, 500), new Date()
+    id, title, start, end, clean_(ev.org, 60), link.substring(0, 500), clean_(ev.memo, 500), new Date(), category
   ]);
   // 시트가 날짜 문자열을 날짜 형식으로 바꾸지 않도록 새 행의 날짜 칸을 텍스트로 고정
   var row = sheet_().getLastRow();
