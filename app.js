@@ -8,14 +8,14 @@
   var FAV_KEY = DEMO ? "scholar_demo_favorites_v1" : "scholar_favorites_v1";
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false };
+  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false, base: null };
   var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
   var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
   function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
-  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전, fav=관심 표시한 장학. 둘 다 해당하는 장학은 t·n 양쪽에 표시
+  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전, fav=관심 표시한 장학, dup=함께 받기. 둘 다 해당하는 장학은 t·n 양쪽에 표시
   function matches(ev) {
     var f = state.filter;
-    if (f === "all" || f === "fav") return true;
+    if (f === "all" || f === "fav" || f === "dup") return true;
     if (f === "u") return !ev.category;
     if (ev.category === CAT_B) return true;
     return f === "t" ? ev.category === CAT_T : ev.category === CAT_N;
@@ -23,7 +23,7 @@
   function matchesQ(ev) {
     var q = state.q.trim().toLowerCase();
     if (!q) return true;
-    return (ev.title + " " + ev.org + " " + ev.memo + " " + (CAT_SHORT[ev.category] || "")).toLowerCase().indexOf(q) >= 0;
+    return (ev.title + " " + ev.org + " " + memoText(ev) + " " + (CAT_SHORT[ev.category] || "")).toLowerCase().indexOf(q) >= 0;
   }
   // 종료된 일정은 기본으로 숨긴다
   function pool() { return state.filter === "fav" ? favEvents() : state.events; }
@@ -79,9 +79,9 @@
   function sampleEvents() {
     var t = todayIso();
     return [
-      { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다.", category: CAT_T },
+      { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다. [중복: 등록금 범위 내 | 등록금] 등록금 범위 안에서 다른 장학금과 함께 받을 수 있어요.", category: CAT_T },
       { id: "s2", title: "교내 성적우수 장학금 신청", start: addDays(t, 3), end: addDays(t, 14), org: "학생지원팀", link: "", memo: "샘플 데이터입니다.", category: CAT_B },
-      { id: "s3", title: "지역 인재 장학생 선발", start: addDays(t, 8), end: "", org: "○○재단", link: "", memo: "샘플 데이터입니다.", category: CAT_N }
+      { id: "s3", title: "지역 인재 장학생 선발", start: addDays(t, 8), end: "", org: "○○재단", link: "", memo: "샘플 데이터입니다. [중복: 생활비끼리 불가 | 생활비 | 근로 가능] 다른 생활비 장학금은 안 돼요.", category: CAT_N }
     ];
   }
 
@@ -100,6 +100,78 @@
         return { id: String(e.id), title: String(e.title), start: e.start, end: end, org: String(e.org || ""), link: String(e.link || ""), memo: String(e.memo || ""), category: cleanCat(e.category) };
       })
       .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+  }
+
+  /* ---------- 중복 수혜(함께 받기) ----------
+     시트 memo 맨 끝에 "[중복: 조건 | 지급 성격 | 근로 가능] 설명" 을 적으면 읽어서 묶어 준다. (형식은 README 참고)
+     표시가 없거나 모르는 말이 적혀 있으면 되는 것으로 보지 않고 "확인 필요"로 둔다. */
+  var DUP_RE = /\s*\[\s*중복\s*[::]([^\]]*)\]\s*([\s\S]*)$/;
+  var DUP_RULES = { "가능": "free", "등록금범위내": "tuition", "생활비끼리불가": "noLiving", "등록금끼리불가": "noTuition", "국가교내만가능": "pubOnly", "모두불가": "none" };
+  var DUP_MONEY = { "등록금": "t", "생활비": "n", "둘다": "b", "택1": "x" };
+  var DUP_LABEL = {
+    free: "다른 장학금과 함께 받을 수 있음", tuition: "등록금 범위 안에서 함께 받을 수 있음", noLiving: "다른 생활비 장학금과는 함께 받을 수 없음",
+    noTuition: "다른 등록금 장학금과는 함께 받을 수 없음", pubOnly: "국가·교내 장학금하고만 함께 받을 수 있음", none: "다른 장학금과 함께 받을 수 없음", unknown: "확인 필요"
+  };
+  // 조건별 묶음 (기준 장학금을 고르지 않았을 때)
+  var DUP_GROUPS = [
+    ["free", "서로 함께 받을 수 있어요", "다른 장학금을 받아도 된다고 확인된 장학금이에요. 등록금을 주는 장학금끼리는 합계가 등록금을 넘지 않아야 해요."],
+    ["tuition", "등록금 범위 안에서 함께 받아요", "등록금을 주는 장학금을 모두 더해 등록금을 넘지 않으면 돼요."],
+    ["noLiving", "생활비 장학금끼리만 안 돼요", "등록금 장학금과는 함께 받을 수 있어요."],
+    ["noTuition", "등록금 장학금끼리만 안 돼요", "생활비 장학금과는 함께 받을 수 있어요."],
+    ["pubOnly", "국가·교내 장학금하고만 돼요", "다른 재단 장학금과는 함께 받을 수 없어요."],
+    ["none", "하나만 받을 수 있어요", "다른 장학금을 받으면 제외돼요."],
+    ["unknown", "확인이 필요해요", "공고에서 중복 조건을 확인하지 못했어요. 신청 전에 기관에 물어보세요."]
+  ];
+  // 기준 장학금을 골랐을 때
+  var DUP_PAIR_GROUPS = [
+    ["y", "함께 받을 수 있어요", "양쪽 공고의 조건에 모두 맞아요."],
+    ["c", "등록금 범위 안에서 함께 받아요", "받는 등록금 장학금을 모두 더해 등록금을 넘지 않아야 해요."],
+    ["?", "확인이 필요해요", "한쪽이라도 조건이 분명하지 않아요. 기관에 물어보세요."],
+    ["n", "함께 받을 수 없어요", "둘 중 한쪽 공고가 막고 있어요."]
+  ];
+  function memoText(ev) { return String(ev.memo || "").replace(DUP_RE, ""); }
+  function dupOf(ev) {
+    var m = DUP_RE.exec(ev.memo || "");
+    var parts = m ? m[1].split("|").map(function (s) { return s.replace(/[\s·,]/g, ""); }) : [];
+    var money = "";
+    parts.slice(1).forEach(function (s) { if (Object.prototype.hasOwnProperty.call(DUP_MONEY, s)) money = DUP_MONEY[s]; });
+    if (!money) money = ev.category === CAT_T ? "t" : ev.category === CAT_B ? "b" : ""; // "등록금 외"는 생활비가 아닐 수도 있어 정하지 않는다
+    return {
+      rule: Object.prototype.hasOwnProperty.call(DUP_RULES, parts[0]) ? DUP_RULES[parts[0]] : "unknown",
+      money: money, work: parts.indexOf("근로가능") > 0, note: m ? m[2].trim() : ""
+    };
+  }
+  // 주는 곳: work=근로장학금, gov=한국장학재단, school=국민대학교, fund=교내 단체(동문교수회 등), ext=그 밖의 재단
+  function sourceOf(ev) {
+    var org = ev.org.replace(/\s+/g, "");
+    if (ev.title.indexOf("근로장학금") >= 0) return "work";
+    if (org.indexOf("한국장학재단") === 0) return "gov";
+    if (org === "국민대학교") return "school";
+    return org.indexOf("국민대학교") === 0 ? "fund" : "ext";
+  }
+  // a의 조건이 b를 허용하는지: y=가능, c=등록금 범위 안에서, ?=확인 필요, n=불가
+  function allows(a, b) {
+    var r = dupOf(a), m = dupOf(b).money, s = sourceOf(b);
+    if (r.rule === "unknown") return "?";
+    if (r.rule === "none") return "n";
+    if (r.rule === "free" || (r.work && s === "work")) return "y";
+    if (s === "ext" && a.org === b.org && r.rule !== "tuition") return "?"; // "다른 기관" 제한이 같은 재단에도 걸리는지는 공고로 알 수 없다
+    if (r.rule === "tuition") return s === "work" || m === "n" ? "y" : "c";
+    if (r.rule === "noTuition") return s === "work" || m === "n" ? "y" : m === "t" || m === "b" ? "n" : "?";
+    if (r.rule === "noLiving") return s === "work" ? "?" : m === "t" ? "y" : m === "n" ? "n" : "?";
+    return s === "gov" || s === "school" ? "y" : s === "ext" ? "n" : "?"; // pubOnly
+  }
+  // 양쪽 공고가 모두 허용할 때만 가능으로 본다
+  function pairOf(a, b) {
+    var v = allows(a, b) + allows(b, a);
+    if (v.indexOf("n") >= 0) return "n";
+    if (v.indexOf("?") >= 0) return "?";
+    if (v.indexOf("c") >= 0) return "c";
+    var ma = dupOf(a).money, mb = dupOf(b).money; // 둘 다 등록금을 주면 합계가 등록금을 넘을 수 없다
+    return "tbx".indexOf(ma || "-") >= 0 && "tbx".indexOf(mb || "-") >= 0 && sourceOf(a) !== "work" && sourceOf(b) !== "work" ? "c" : "y";
+  }
+  function baseEvent() {
+    return state.base ? state.events.filter(function (e) { return favKey(e) === state.base; })[0] || null : null;
   }
 
   /* ---------- 관심 표시: 서버에 보내지 않고 이 브라우저에만 저장 ---------- */
@@ -193,8 +265,9 @@
     $("filters").hidden = !state.events.length && !favs.length;
     Array.prototype.forEach.call(document.querySelectorAll('#filters [data-f="t"], #filters [data-f="n"]'), function (b) { b.hidden = !state.hasCat; });
     document.querySelector('#filters [data-f="fav"]').textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
-    $("filtersNote").hidden = state.filter !== "fav" && !state.hasCat;
-    $("filtersNote").textContent = state.filter !== "fav" ? "등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요."
+    $("filtersNote").hidden = state.filter !== "fav" && state.filter !== "dup" && !state.hasCat;
+    $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
+      : state.filter !== "fav" ? "등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요."
       : favSaved ? "관심 표시는 지금 쓰는 브라우저에만 저장돼요."
         : "이 브라우저에는 저장할 수 없어서, 창을 닫으면 관심 표시가 사라져요.";
     $("uBtn").hidden = !hasU;
@@ -284,20 +357,24 @@
     var ms = iso(state.year, state.month, 1);
     var me = iso(state.year, state.month, new Date(state.year, state.month + 1, 0).getDate());
     var q = state.q.trim();
-    var inScope, title, fav = state.filter === "fav";
+    var inScope, title, fav = state.filter === "fav", dup = state.filter === "dup";
     $("clearDay").hidden = true;
     if (state.selected) {
       inScope = function (e) { return e.start <= state.selected && state.selected <= endOf(e); };
       title = fmt(state.selected) + (fav ? " 관심 일정" : " 일정");
-      $("clearDay").textContent = fav ? "관심 전체 보기" : "이 달 전체 보기";
+      $("clearDay").textContent = fav ? "관심 전체 보기" : dup ? "전체 보기" : "이 달 전체 보기";
       $("clearDay").hidden = false;
-    } else if (q || fav) { // 검색 결과와 관심 목록은 달과 상관없이 모두 보여 준다
+    } else if (q || fav || dup) { // 검색 결과, 관심 목록, 함께 받기는 달과 상관없이 모두 보여 준다
       inScope = function () { return true; };
     } else {
       inScope = function (e) { return e.start <= me && endOf(e) >= ms; };
     }
     var items = shown().filter(inScope).sort(byDeadline);
-    if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : fav ? "관심 장학 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
+    renderDupPick(dup);
+    var base = dup ? baseEvent() : null;
+    if (base) items = items.filter(function (e) { return favKey(e) !== state.base; });
+    if (dup) title = base ? "함께 받을 수 있는지 보기" : "중복 조건별 장학금 " + items.length + "건";
+    else if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : fav ? "관심 장학 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
     $("agendaTitle").textContent = title;
     if (!items.length) {
       var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
@@ -307,7 +384,18 @@
       list.appendChild(li0);
       return;
     }
-    items.forEach(function (ev) {
+    if (!dup) { items.forEach(addItem); return; }
+    (base ? DUP_PAIR_GROUPS : DUP_GROUPS).forEach(function (g) {
+      var inGroup = items.filter(function (e) { return (base ? pairOf(base, e) : dupOf(e).rule) === g[0]; });
+      if (!inGroup.length) return;
+      var h = document.createElement("li"); h.className = "grp";
+      var ht = document.createElement("h4"); ht.textContent = g[1] + " " + inGroup.length + "건";
+      var hd = document.createElement("p"); hd.textContent = g[2];
+      h.appendChild(ht); h.appendChild(hd); list.appendChild(h);
+      inGroup.forEach(addItem);
+    });
+
+    function addItem(ev) {
       var st = statusOf(ev), dd = ddayOf(ev);
       var li = document.createElement("li");
       li.className = st;
@@ -323,6 +411,8 @@
       var m = document.createElement("div"); m.className = "a-meta";
       m.textContent = fmtRange(ev) + " · " + STATUS_LABEL[st] + (ev.org ? " · " + ev.org : "");
       b.appendChild(t); b.appendChild(m);
+      var note = dup ? dupOf(ev).note : "";
+      if (note) { var dn = document.createElement("div"); dn.className = "a-dup"; dn.textContent = note; b.appendChild(dn); }
       b.addEventListener("click", function () { openDetail(ev); });
       li.appendChild(b);
       var on = isFav(ev);
@@ -342,7 +432,23 @@
       });
       li.appendChild(s);
       list.appendChild(li);
-    });
+    }
+  }
+
+  // 함께 받기: 기준 장학금 고르기
+  function renderDupPick(on) {
+    $("dupPick").hidden = !on;
+    if (!on) return;
+    var sel = $("dupBase"), base = baseEvent();
+    sel.textContent = "";
+    function opt(v, text) { var o = document.createElement("option"); o.value = v; o.textContent = text; sel.appendChild(o); }
+    opt("", "고르지 않음 (조건별로 보기)");
+    var list = state.events.filter(function (e) { return e === base || statusOf(e) !== "past" || state.showPast; }).sort(byDeadline);
+    list.forEach(function (e) { opt(favKey(e), e.title); });
+    sel.value = base ? state.base : "";
+    var info = $("dupInfo"), d = base && dupOf(base);
+    info.hidden = !base;
+    info.textContent = base ? "이 장학금의 조건: " + DUP_LABEL[d.rule] + (d.note ? ". " + d.note : "") : "";
   }
 
   /* ---------- 상세 ---------- */
@@ -357,6 +463,19 @@
     toggleFav(currentDetail);
     renderDetailFav();
   });
+  $("dDup").addEventListener("click", function () {
+    if (!currentDetail) return;
+    $("detailDlg").close();
+    $("q").value = state.q = "";
+    openDup(favKey(currentDetail));
+    document.querySelector(".agenda").scrollTop = 0;
+    $("dupPick").scrollIntoView({ block: "center" });
+  });
+  function openDup(base) {
+    state.filter = "dup"; state.base = base; state.selected = null;
+    if (window.matchMedia("(max-width: 860px)").matches) state.view = "list";
+    render();
+  }
   function openDetail(ev) {
     currentDetail = ev;
     $("dTitle").textContent = ev.title;
@@ -378,12 +497,19 @@
     row("상태", STATUS_LABEL[statusOf(ev)]);
     var dd = ddayOf(ev); if (dd) row("남은 기간", dd.text);
     row("구분", ev.category);
+    var du = dupOf(ev);
+    row("중복 수혜", DUP_LABEL[du.rule] + (du.note ? "\n" + du.note : ""));
     row("기관", ev.org);
     row("링크", ev.link, true);
-    row("메모", ev.memo);
+    row("메모", memoText(ev));
     addCalButtons(ev);
     if (ev.gone) row("안내", "지금은 목록에서 내려간 공고예요. 저장해 둔 내용이라 실제와 다를 수 있어요.");
     renderDetailFav();
+    var mates = ev.gone || statusOf(ev) === "past" || du.rule === "unknown" ? 0 : state.events.filter(function (e) {
+      return favKey(e) !== favKey(ev) && statusOf(e) !== "past" && "yc".indexOf(pairOf(ev, e)) >= 0;
+    }).length;
+    $("dDup").hidden = !mates;
+    $("dDup").textContent = "함께 받을 수 있는 장학금 " + mates + "건 보기";
     $("dDelete").hidden = !state.password || !!ev.gone;
     $("detailDlg").showModal();
   }
@@ -567,6 +693,7 @@
   $("filters").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]");
     if (!b) return;
+    if (b.dataset.f === "dup") { openDup(null); return; }
     state.filter = b.dataset.f;
     if (state.filter === "fav") {
       state.selected = null;
@@ -574,6 +701,7 @@
     }
     render();
   });
+  $("dupBase").addEventListener("change", function () { state.base = this.value || null; render(); });
   $("q").addEventListener("input", function () { state.q = this.value; state.selected = null; render(); });
   $("showPast").addEventListener("change", function () { state.showPast = this.checked; render(); });
   $("viewToggle").addEventListener("click", function (e) {

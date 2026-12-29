@@ -36,6 +36,7 @@
       <button type="button" data-f="t" aria-pressed="false">등록금 지원</button>
       <button type="button" data-f="n" aria-pressed="false">등록금 외 지원</button>
       <button type="button" data-f="u" id="uBtn" aria-pressed="false" hidden>분류 전</button>
+      <button type="button" data-f="dup" aria-pressed="false">함께 받기</button>
       <button type="button" data-f="fav" aria-pressed="false">★ 관심</button>
     </div>
     <div class="tool-row">
@@ -75,6 +76,11 @@
       <button class="icon-btn agenda-nav" id="next2" aria-label="다음 달">›</button>
       <button class="ghost-btn" id="clearDay" hidden>이 달 전체 보기</button>
     </div>
+    <div class="dup-pick" id="dupPick" hidden>
+      <label for="dupBase">기준 장학금을 고르면 함께 받을 수 있는 것끼리 묶어 드려요</label>
+      <select id="dupBase"></select>
+      <p id="dupInfo" hidden></p>
+    </div>
     <ul id="agendaList"></ul>
   </aside>
 </main>
@@ -89,6 +95,7 @@
   <form method="dialog" class="dlg">
     <h3 id="dTitle"></h3>
     <dl id="dBody"></dl>
+    <button type="button" class="ghost-btn" id="dDup" hidden></button>
     <div class="cal-add" id="dCalAdd" hidden></div>
     <div class="dlg-actions">
       <button type="button" class="danger-btn" id="dDelete" hidden>삭제</button>

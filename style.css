@@ -164,7 +164,18 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .agenda li button.star[aria-pressed="true"], .fav-btn[aria-pressed="true"] { color: var(--brand-deep); }
 .fav-btn[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--peach); }
 .tag.gone { background: #eee7e1; color: #6f6257; }
-.wrap[data-filter="fav"] .agenda-nav { display: none; }
+.wrap[data-filter="fav"] .agenda-nav, .wrap[data-filter="dup"] .agenda-nav { display: none; }
+/* 함께 받기(중복 수혜) */
+.dup-pick { display: grid; gap: 6px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--brand-soft); }
+.dup-pick[hidden] { display: none; }
+.dup-pick label { font-size: 13px; font-weight: 700; }
+.dup-pick select { width: 100%; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 9px 10px; text-overflow: ellipsis; }
+.dup-pick select:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+.dup-pick p { margin: 0; font-size: 12.5px; }
+.agenda li.grp:not(:first-child) { margin-top: 12px; }
+.grp h4 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.02em; color: var(--brand-deep); }
+.grp p { margin: 2px 0 0; font-size: 12.5px; color: #7a5f4a; }
+.a-dup { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; }
 .a-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
 .a-name { min-width: 0; }
 .dday { flex: none; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; line-height: 20px; background: var(--brand-soft); color: var(--brand-deep); }
@@ -208,7 +219,7 @@ dialog::backdrop { background: rgba(60,30,10,.45); }
   .view-toggle { display: flex; }
   .wrap[data-view="list"] .cal { display: none; }
   .wrap[data-view="cal"] .agenda { display: none; }
-  .wrap:not([data-filter="fav"]) .agenda-nav { display: grid; place-items: center; }
+  .wrap:not([data-filter="fav"]):not([data-filter="dup"]) .agenda-nav { display: grid; place-items: center; }
   .tool-row { margin-left: 0; width: 100%; }
   .search { flex: 1; }
   .search input { width: 100%; }
