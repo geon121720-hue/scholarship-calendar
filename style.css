@@ -153,6 +153,18 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .agenda li.ongoing button { border-left-color: var(--ongoing); }
 .agenda li.soon button { border-left-color: var(--soon); }
 .agenda li.past button { border-left-color: var(--past); opacity: .65; }
+/* 관심 표시(별) */
+.agenda li { position: relative; }
+.agenda li button.a-main { padding-right: 48px; }
+.agenda li button.star {
+  position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; text-align: center; font-size: 20px; line-height: 44px; color: var(--muted); opacity: 1; transition: none;
+}
+.agenda li button.star:hover { transform: none; box-shadow: none; background: var(--brand-soft); }
+.agenda li button.star[aria-pressed="true"], .fav-btn[aria-pressed="true"] { color: var(--brand-deep); }
+.fav-btn[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--peach); }
+.tag.gone { background: #eee7e1; color: #6f6257; }
+.wrap[data-filter="fav"] .agenda-nav { display: none; }
 .a-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
 .a-name { min-width: 0; }
 .dday { flex: none; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; line-height: 20px; background: var(--brand-soft); color: var(--brand-deep); }
@@ -196,7 +208,7 @@ dialog::backdrop { background: rgba(60,30,10,.45); }
   .view-toggle { display: flex; }
   .wrap[data-view="list"] .cal { display: none; }
   .wrap[data-view="cal"] .agenda { display: none; }
-  .agenda-nav { display: grid; place-items: center; }
+  .wrap:not([data-filter="fav"]) .agenda-nav { display: grid; place-items: center; }
   .tool-row { margin-left: 0; width: 100%; }
   .search { flex: 1; }
   .search input { width: 100%; }

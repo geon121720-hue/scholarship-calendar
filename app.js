@@ -5,16 +5,17 @@
   var DEMO = !API || /[?&]demo\b/.test(location.search);
   var CACHE_KEY = "scholar_events_cache_v1";
   var DEMO_KEY = "scholar_demo_events_v1";
+  var FAV_KEY = DEMO ? "scholar_demo_favorites_v1" : "scholar_favorites_v1";
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "" };
+  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false };
   var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
   var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
   function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
-  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전. 둘 다 해당하는 장학은 t·n 양쪽에 표시
+  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전, fav=관심 표시한 장학. 둘 다 해당하는 장학은 t·n 양쪽에 표시
   function matches(ev) {
     var f = state.filter;
-    if (f === "all") return true;
+    if (f === "all" || f === "fav") return true;
     if (f === "u") return !ev.category;
     if (ev.category === CAT_B) return true;
     return f === "t" ? ev.category === CAT_T : ev.category === CAT_N;
@@ -25,8 +26,9 @@
     return (ev.title + " " + ev.org + " " + ev.memo + " " + (CAT_SHORT[ev.category] || "")).toLowerCase().indexOf(q) >= 0;
   }
   // 종료된 일정은 기본으로 숨긴다
+  function pool() { return state.filter === "fav" ? favEvents() : state.events; }
   function shown() {
-    return state.events.filter(function (e) { return matches(e) && matchesQ(e) && (state.showPast || statusOf(e) !== "past"); });
+    return pool().filter(function (e) { return matches(e) && matchesQ(e) && (state.showPast || statusOf(e) !== "past"); });
   }
 
   /* ---------- 날짜 유틸 (모두 "YYYY-MM-DD" 문자열로 다룬다) ---------- */
@@ -100,6 +102,50 @@
       .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
   }
 
+  /* ---------- 관심 표시: 서버에 보내지 않고 이 브라우저에만 저장 ---------- */
+  // 공고 내용도 함께 저장해 둔다 → 시트에서 지워진 공고도 관심 목록에는 남는다
+  var favs = [], favSaved = true;
+  function favKey(ev) { return ev.id || ev.title + "|" + ev.start; }
+  function readFavs() {
+    try {
+      var v = JSON.parse(localStorage.getItem(FAV_KEY));
+      return normalize(Array.isArray(v) ? v : []);
+    } catch (e) { return []; }
+  }
+  function writeFavs() {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); favSaved = true; } catch (e) { favSaved = false; }
+  }
+  function isFav(ev) { var k = favKey(ev); return favs.some(function (f) { return favKey(f) === k; }); }
+  function toggleFav(ev) {
+    if (favSaved) favs = readFavs(); // 다른 탭에서 바꾼 내용을 덮어쓰지 않도록 다시 읽는다
+    var k = favKey(ev);
+    if (isFav(ev)) {
+      if (ev.gone && !confirm("지금 목록에 없는 공고라, 관심을 해제하면 다시 볼 수 없어요. 해제할까요?")) return;
+      favs = favs.filter(function (f) { return favKey(f) !== k; });
+    } else {
+      favs = favs.concat(normalize([ev]));
+    }
+    writeFavs();
+    render();
+  }
+  // 최신 공고를 받아 오면 저장해 둔 내용(마감일 등)도 최신으로 맞춘다
+  function syncFavs() {
+    if (!favs.length) return;
+    var before = JSON.stringify(favs);
+    favs = favs.map(function (f) {
+      var k = favKey(f);
+      return state.events.filter(function (e) { return favKey(e) === k; })[0] || f;
+    });
+    if (JSON.stringify(favs) !== before) writeFavs();
+  }
+  function favEvents() {
+    return favs.map(function (f) {
+      var k = favKey(f);
+      var live = state.events.filter(function (e) { return favKey(e) === k; })[0];
+      return live || Object.assign({}, f, { gone: state.fresh });
+    });
+  }
+
   function apiPost(body) {
     // text/plain 으로 보내 CORS preflight를 피한다 (Apps Script 웹 앱 제약)
     return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
@@ -112,6 +158,8 @@
       var raw = null;
       try { raw = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) {}
       state.events = normalize(raw || sampleEvents());
+      state.fresh = true;
+      syncFavs();
       render();
       return Promise.resolve();
     }
@@ -121,6 +169,8 @@
       if (!data.ok) throw new Error(data.error || "load_failed");
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data.events)); } catch (e) {}
       state.events = normalize(data.events);
+      state.fresh = true;
+      syncFavs();
       state.updatedAt = /^\d{4}-\d{2}-\d{2}$/.test(data.updatedAt || "") ? data.updatedAt : "";
       $("errBanner").hidden = true;
       render();
@@ -140,12 +190,18 @@
     state.hasCat = state.events.some(function (e) { return e.category; });
     var hasU = state.events.some(function (e) { return !e.category && (state.showPast || statusOf(e) !== "past"); });
     if (state.filter === "u" && !hasU) state.filter = "all";
-    $("filters").hidden = !state.hasCat;
-    $("filtersNote").hidden = !state.hasCat;
+    $("filters").hidden = !state.events.length && !favs.length;
+    Array.prototype.forEach.call(document.querySelectorAll('#filters [data-f="t"], #filters [data-f="n"]'), function (b) { b.hidden = !state.hasCat; });
+    document.querySelector('#filters [data-f="fav"]').textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
+    $("filtersNote").hidden = state.filter !== "fav" && !state.hasCat;
+    $("filtersNote").textContent = state.filter !== "fav" ? "등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요."
+      : favSaved ? "관심 표시는 지금 쓰는 브라우저에만 저장돼요."
+        : "이 브라우저에는 저장할 수 없어서, 창을 닫으면 관심 표시가 사라져요.";
     $("uBtn").hidden = !hasU;
     Array.prototype.forEach.call(document.querySelectorAll("#filters [data-f]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)); });
     Array.prototype.forEach.call(document.querySelectorAll("#viewToggle [data-v]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === state.view)); });
     document.querySelector(".wrap").dataset.view = state.view;
+    document.querySelector(".wrap").dataset.filter = state.filter;
     $("updated").hidden = !state.updatedAt;
     $("updated").textContent = state.updatedAt ? " · 정보 업데이트 " + state.updatedAt : "";
     $("monthLabel").textContent = state.year + "년 " + (state.month + 1) + "월";
@@ -228,25 +284,26 @@
     var ms = iso(state.year, state.month, 1);
     var me = iso(state.year, state.month, new Date(state.year, state.month + 1, 0).getDate());
     var q = state.q.trim();
-    var inScope, title;
+    var inScope, title, fav = state.filter === "fav";
     $("clearDay").hidden = true;
     if (state.selected) {
       inScope = function (e) { return e.start <= state.selected && state.selected <= endOf(e); };
-      title = fmt(state.selected) + " 일정";
+      title = fmt(state.selected) + (fav ? " 관심 일정" : " 일정");
+      $("clearDay").textContent = fav ? "관심 전체 보기" : "이 달 전체 보기";
       $("clearDay").hidden = false;
-    } else if (q) {
+    } else if (q || fav) { // 검색 결과와 관심 목록은 달과 상관없이 모두 보여 준다
       inScope = function () { return true; };
     } else {
       inScope = function (e) { return e.start <= me && endOf(e) >= ms; };
     }
     var items = shown().filter(inScope).sort(byDeadline);
-    if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
+    if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : fav ? "관심 장학 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
     $("agendaTitle").textContent = title;
     if (!items.length) {
-      var hiddenPast = !state.showPast && state.events.some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
+      var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
       li0.className = "empty";
-      li0.textContent = hiddenPast ? "종료된 일정만 있어요. ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
+      li0.textContent = fav && !favs.length ? "아직 관심 표시한 장학이 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
       list.appendChild(li0);
       return;
     }
@@ -255,9 +312,10 @@
       var li = document.createElement("li");
       li.className = st;
       var b = document.createElement("button");
-      b.type = "button";
+      b.type = "button"; b.className = "a-main";
       var t = document.createElement("div"); t.className = "a-title";
       var name = document.createElement("span"); name.className = "a-name";
+      if (ev.gone) { var gn = document.createElement("span"); gn.className = "tag gone"; gn.textContent = "목록에서 내려감"; name.appendChild(gn); }
       if (ev.category) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = CAT_SHORT[ev.category]; name.appendChild(tag); }
       name.appendChild(document.createTextNode(ev.title));
       t.appendChild(name);
@@ -267,12 +325,38 @@
       b.appendChild(t); b.appendChild(m);
       b.addEventListener("click", function () { openDetail(ev); });
       li.appendChild(b);
+      var on = isFav(ev);
+      var s = document.createElement("button");
+      s.type = "button"; s.className = "star"; s.dataset.fav = favKey(ev);
+      s.setAttribute("aria-pressed", String(on));
+      s.setAttribute("aria-label", "관심 표시: " + ev.title);
+      s.textContent = on ? "★" : "☆";
+      s.addEventListener("click", function () {
+        toggleFav(ev);
+        // 목록을 새로 그리므로, 키보드 사용자를 위해 같은 별로 초점을 되돌린다
+        Array.prototype.some.call(document.querySelectorAll("#agendaList .star"), function (x) {
+          if (x.dataset.fav !== favKey(ev)) return false;
+          x.focus({ preventScroll: true });
+          return true;
+        });
+      });
+      li.appendChild(s);
       list.appendChild(li);
     });
   }
 
   /* ---------- 상세 ---------- */
   var currentDetail = null;
+  function renderDetailFav() {
+    var on = isFav(currentDetail), b = $("dFav");
+    b.setAttribute("aria-pressed", String(on));
+    b.textContent = on ? "★ 관심 표시됨" : "☆ 관심 표시";
+  }
+  $("dFav").addEventListener("click", function () {
+    if (!currentDetail) return;
+    toggleFav(currentDetail);
+    renderDetailFav();
+  });
   function openDetail(ev) {
     currentDetail = ev;
     $("dTitle").textContent = ev.title;
@@ -298,7 +382,9 @@
     row("링크", ev.link, true);
     row("메모", ev.memo);
     addCalButtons(ev);
-    $("dDelete").hidden = !state.password;
+    if (ev.gone) row("안내", "지금은 목록에서 내려간 공고예요. 저장해 둔 내용이라 실제와 다를 수 있어요.");
+    renderDetailFav();
+    $("dDelete").hidden = !state.password || !!ev.gone;
     $("detailDlg").showModal();
   }
 
@@ -482,6 +568,10 @@
     var b = e.target.closest("[data-f]");
     if (!b) return;
     state.filter = b.dataset.f;
+    if (state.filter === "fav") {
+      state.selected = null;
+      if (window.matchMedia("(max-width: 860px)").matches) state.view = "list";
+    }
     render();
   });
   $("q").addEventListener("input", function () { state.q = this.value; state.selected = null; render(); });
@@ -495,7 +585,15 @@
   $("prev2").addEventListener("click", function () { go(-1); });
   $("next2").addEventListener("click", function () { go(1); });
 
+  // 다른 탭에서 관심 표시를 바꾸면 이 탭에도 반영
+  window.addEventListener("storage", function (e) {
+    if (e.key !== FAV_KEY && e.key !== null) return;
+    favs = readFavs();
+    render();
+  });
+
   /* ---------- 시작 ---------- */
+  favs = readFavs();
   var now = new Date();
   state.year = now.getFullYear(); state.month = now.getMonth();
   state.view = window.matchMedia("(max-width: 860px)").matches ? "list" : "cal";
