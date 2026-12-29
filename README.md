@@ -78,3 +78,11 @@ window.CONFIG = { API_URL: "https://script.google.com/macros/s/.../exec" };
 
 - 시트를 읽을 때마다 Apps Script가 실행되므로 첫 응답이 1~2초 걸릴 수 있습니다. 화면은 직전 데이터를 캐시해 먼저 보여 줍니다.
 - 다른 사람이 인수받을 때는 시트 소유권과 Apps Script 배포를 함께 넘기고, `ADMIN_PASSWORD`를 바꾸면 됩니다.
+
+## 시트 열 안내 (events 탭)
+
+`id, title, start, end, org, link, memo, createdAt, category, approved`
+
+- **approved**: 비워 두거나 `Y`면 사이트에 표시됩니다. `N`, `확인필요`, `비공개`, `보류`를 적으면 숨겨집니다. 이미지 공지에서 읽은 날짜처럼 확인이 필요한 행은 먼저 `확인필요`로 두세요.
+- **createdAt**: 가장 최근 값이 사이트 하단의 "정보 업데이트" 날짜로 표시됩니다.
+- Code.gs를 고친 뒤에는 배포 관리 → 연필 → 새 버전 → 배포로 갱신해야 위 기능이 적용됩니다. (URL은 그대로 유지)

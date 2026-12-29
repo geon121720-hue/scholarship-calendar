@@ -7,17 +7,27 @@
   var DEMO_KEY = "scholar_demo_events_v1";
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false };
+  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "" };
   var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
   var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
   function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
-  // 필터: t=등록금 지원, n=등록금 외 지원. 둘 다 해당하는 장학은 양쪽에 표시
+  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전. 둘 다 해당하는 장학은 t·n 양쪽에 표시
   function matches(ev) {
-    if (state.filter === "all") return true;
+    var f = state.filter;
+    if (f === "all") return true;
+    if (f === "u") return !ev.category;
     if (ev.category === CAT_B) return true;
-    return state.filter === "t" ? ev.category === CAT_T : ev.category === CAT_N;
+    return f === "t" ? ev.category === CAT_T : ev.category === CAT_N;
   }
-  function shown() { return state.events.filter(matches); }
+  function matchesQ(ev) {
+    var q = state.q.trim().toLowerCase();
+    if (!q) return true;
+    return (ev.title + " " + ev.org + " " + ev.memo + " " + (CAT_SHORT[ev.category] || "")).toLowerCase().indexOf(q) >= 0;
+  }
+  // 종료된 일정은 기본으로 숨긴다
+  function shown() {
+    return state.events.filter(function (e) { return matches(e) && matchesQ(e) && (state.showPast || statusOf(e) !== "past"); });
+  }
 
   /* ---------- 날짜 유틸 (모두 "YYYY-MM-DD" 문자열로 다룬다) ---------- */
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -43,6 +53,23 @@
     return diffDays(t, e) <= 3 ? "soon" : "ongoing";
   }
   var STATUS_LABEL = { upcoming: "예정", ongoing: "접수 중", soon: "마감 임박", past: "종료" };
+
+  // 남은 기간 표시: 접수 중이면 D-n, 마감 당일이면 "오늘 마감", 시작 전이면 "n일 후 시작"
+  function ddayOf(ev) {
+    var st = statusOf(ev), t = todayIso();
+    if (st === "past") return null;
+    if (st === "upcoming") return { text: diffDays(t, ev.start) + "일 후 시작", cls: "up" };
+    var d = diffDays(t, endOf(ev));
+    return d === 0 ? { text: "오늘 마감", cls: "soon" } : { text: "D-" + d, cls: d <= 3 ? "soon" : "on" };
+  }
+  // 마감 임박 순. 종료된 일정은 맨 뒤(최근 종료 먼저)
+  function byDeadline(a, b) {
+    var pa = statusOf(a) === "past", pb = statusOf(b) === "past";
+    if (pa !== pb) return pa ? 1 : -1;
+    var ea = endOf(a), eb = endOf(b);
+    if (ea !== eb) return pa ? (ea < eb ? 1 : -1) : (ea < eb ? -1 : 1);
+    return a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+  }
 
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
 
@@ -94,6 +121,7 @@
       if (!data.ok) throw new Error(data.error || "load_failed");
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data.events)); } catch (e) {}
       state.events = normalize(data.events);
+      state.updatedAt = /^\d{4}-\d{2}-\d{2}$/.test(data.updatedAt || "") ? data.updatedAt : "";
       $("errBanner").hidden = true;
       render();
     }).catch(function () {
@@ -110,8 +138,16 @@
 
   function render() {
     state.hasCat = state.events.some(function (e) { return e.category; });
+    var hasU = state.events.some(function (e) { return !e.category && (state.showPast || statusOf(e) !== "past"); });
+    if (state.filter === "u" && !hasU) state.filter = "all";
     $("filters").hidden = !state.hasCat;
+    $("filtersNote").hidden = !state.hasCat;
+    $("uBtn").hidden = !hasU;
     Array.prototype.forEach.call(document.querySelectorAll("#filters [data-f]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)); });
+    Array.prototype.forEach.call(document.querySelectorAll("#viewToggle [data-v]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === state.view)); });
+    document.querySelector(".wrap").dataset.view = state.view;
+    $("updated").hidden = !state.updatedAt;
+    $("updated").textContent = state.updatedAt ? " · 정보 업데이트 " + state.updatedAt : "";
     $("monthLabel").textContent = state.year + "년 " + (state.month + 1) + "월";
     var grid = $("grid");
     grid.textContent = "";
@@ -189,34 +225,43 @@
   function renderAgenda() {
     var list = $("agendaList");
     list.textContent = "";
-    var items, title;
+    var ms = iso(state.year, state.month, 1);
+    var me = iso(state.year, state.month, new Date(state.year, state.month + 1, 0).getDate());
+    var q = state.q.trim();
+    var inScope, title;
+    $("clearDay").hidden = true;
     if (state.selected) {
-      items = eventsOn(state.selected);
+      inScope = function (e) { return e.start <= state.selected && state.selected <= endOf(e); };
       title = fmt(state.selected) + " 일정";
       $("clearDay").hidden = false;
+    } else if (q) {
+      inScope = function () { return true; };
     } else {
-      var ms = iso(state.year, state.month, 1);
-      var me = iso(state.year, state.month, new Date(state.year, state.month + 1, 0).getDate());
-      items = shown().filter(function (e) { return e.start <= me && endOf(e) >= ms; });
-      title = (state.month + 1) + "월 장학 소식 " + items.length + "건";
-      $("clearDay").hidden = true;
+      inScope = function (e) { return e.start <= me && endOf(e) >= ms; };
     }
+    var items = shown().filter(inScope).sort(byDeadline);
+    if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
     $("agendaTitle").textContent = title;
     if (!items.length) {
+      var hiddenPast = !state.showPast && state.events.some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
-      li0.className = "empty"; li0.textContent = "등록된 일정이 없습니다.";
+      li0.className = "empty";
+      li0.textContent = hiddenPast ? "종료된 일정만 있어요. ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
       list.appendChild(li0);
       return;
     }
     items.forEach(function (ev) {
-      var st = statusOf(ev);
+      var st = statusOf(ev), dd = ddayOf(ev);
       var li = document.createElement("li");
       li.className = st;
       var b = document.createElement("button");
       b.type = "button";
       var t = document.createElement("div"); t.className = "a-title";
-      if (ev.category) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = CAT_SHORT[ev.category]; t.appendChild(tag); }
-      t.appendChild(document.createTextNode(ev.title));
+      var name = document.createElement("span"); name.className = "a-name";
+      if (ev.category) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = CAT_SHORT[ev.category]; name.appendChild(tag); }
+      name.appendChild(document.createTextNode(ev.title));
+      t.appendChild(name);
+      if (dd) { var bd = document.createElement("span"); bd.className = "dday " + dd.cls; bd.textContent = dd.text; t.appendChild(bd); }
       var m = document.createElement("div"); m.className = "a-meta";
       m.textContent = fmtRange(ev) + " · " + STATUS_LABEL[st] + (ev.org ? " · " + ev.org : "");
       b.appendChild(t); b.appendChild(m);
@@ -247,12 +292,58 @@
     }
     row("기간", fmtRange(ev));
     row("상태", STATUS_LABEL[statusOf(ev)]);
+    var dd = ddayOf(ev); if (dd) row("남은 기간", dd.text);
     row("구분", ev.category);
     row("기관", ev.org);
     row("링크", ev.link, true);
     row("메모", ev.memo);
+    addCalButtons(ev);
     $("dDelete").hidden = !state.password;
     $("detailDlg").showModal();
+  }
+
+  /* ---------- 캘린더에 마감일 추가 (구글 링크 / .ics 파일) ---------- */
+  function compact(d) { return d.replace(/-/g, ""); }
+  function icsEsc(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function detailsOf(ev) { return [ev.org, ev.category, ev.link, "신청 전 공식 공지를 꼭 확인하세요."].filter(Boolean).join("\n"); }
+
+  function downloadIcs(ev) {
+    var d = endOf(ev);
+    var lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KMU Scholarship Calendar//KO", "CALSCALE:GREGORIAN",
+      "BEGIN:VEVENT",
+      "UID:" + ev.id + "@scholarship-calendar",
+      "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""),
+      "DTSTART;VALUE=DATE:" + compact(d),
+      "DTEND;VALUE=DATE:" + compact(addDays(d, 1)),
+      "SUMMARY:" + icsEsc("[마감] " + ev.title),
+      "DESCRIPTION:" + icsEsc(detailsOf(ev))
+    ];
+    if (safeUrl(ev.link)) lines.push("URL:" + ev.link);
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsEsc("마감 하루 전: " + ev.title), "TRIGGER:-P1D", "END:VALARM", "END:VEVENT", "END:VCALENDAR");
+    var url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }));
+    var a = document.createElement("a");
+    a.href = url; a.download = "scholarship-" + ev.id + ".ics";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function addCalButtons(ev) {
+    var box = $("dCalAdd");
+    box.textContent = "";
+    if (statusOf(ev) === "past") { box.hidden = true; return; }
+    box.hidden = false;
+    var d = endOf(ev);
+    var g = document.createElement("a");
+    g.className = "ghost-btn"; g.target = "_blank"; g.rel = "noopener noreferrer";
+    g.href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("[마감] " + ev.title) +
+      "&dates=" + compact(d) + "/" + compact(addDays(d, 1)) + "&details=" + encodeURIComponent(detailsOf(ev));
+    g.textContent = "구글 캘린더에 마감일 추가";
+    var i = document.createElement("button");
+    i.type = "button"; i.className = "ghost-btn"; i.textContent = ".ics 파일로 저장 (아이폰·아웃룩)";
+    i.addEventListener("click", function () { downloadIcs(ev); });
+    var n = document.createElement("p"); n.className = "cal-add-note"; n.textContent = "마감일 하루 종일 일정으로 추가돼요. .ics 파일에는 하루 전 알림이 들어 있어요.";
+    box.appendChild(g); box.appendChild(i); box.appendChild(n);
   }
 
   /* ---------- 관리자 ---------- */
@@ -374,6 +465,8 @@
   function pickDay(cell) {
     if (!cell || !cell.dataset.day) return;
     state.selected = state.selected === cell.dataset.day ? null : cell.dataset.day;
+    // 한 줄 레이아웃(폰)에서는 날짜를 누르면 그날의 목록을 바로 보여 준다
+    if (state.selected && window.matchMedia("(max-width: 860px)").matches) state.view = "list";
     render();
   }
   $("grid").addEventListener("click", function (e) { pickDay(e.target.closest(".day")); });
@@ -391,10 +484,21 @@
     state.filter = b.dataset.f;
     render();
   });
+  $("q").addEventListener("input", function () { state.q = this.value; state.selected = null; render(); });
+  $("showPast").addEventListener("change", function () { state.showPast = this.checked; render(); });
+  $("viewToggle").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-v]");
+    if (!b) return;
+    state.view = b.dataset.v;
+    render();
+  });
+  $("prev2").addEventListener("click", function () { go(-1); });
+  $("next2").addEventListener("click", function () { go(1); });
 
   /* ---------- 시작 ---------- */
   var now = new Date();
   state.year = now.getFullYear(); state.month = now.getMonth();
+  state.view = window.matchMedia("(max-width: 860px)").matches ? "list" : "cal";
   render();
   loadEvents();
 })();

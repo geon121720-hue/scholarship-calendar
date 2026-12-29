@@ -8,13 +8,14 @@
  */
 
 var SHEET_NAME = 'events';
-var HEADERS = ['id', 'title', 'start', 'end', 'org', 'link', 'memo', 'createdAt', 'category'];
+var HEADERS = ['id', 'title', 'start', 'end', 'org', 'link', 'memo', 'createdAt', 'category', 'approved'];
 var CATEGORIES = ['등록금지원', '등록금외지원', '등록금지원+등록금외지원'];
 var MAX_FAILS = 5;             // 연속 실패 허용 횟수
 var LOCK_MINUTES = 10;         // 초과 시 잠금 시간
 
 function doGet() {
-  return json_({ ok: true, events: readAll_() });
+  var data = readAll_();
+  return json_({ ok: true, events: data.events, updatedAt: data.updatedAt });
 }
 
 function doPost(e) {
@@ -101,18 +102,27 @@ function dateStr_(v) {
   return String(v || '');
 }
 
+// approved 열에 N / 확인필요 / 비공개 등을 적으면 사이트에 표시하지 않는다. (빈 칸은 공개)
+var HIDE_RE = /^(n|no|false|x|0|확인필요|미승인|비공개|보류)$/i;
+
 function readAll_() {
   var sh = sheet_();
   var last = sh.getLastRow();
-  if (last < 2) return [];
+  if (last < 2) return { events: [], updatedAt: '' };
   var rows = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
-  return rows.filter(function (r) { return r[0] && r[1]; }).map(function (r) {
+  var updatedAt = '';
+  var events = rows.filter(function (r) {
+    return r[0] && r[1] && !HIDE_RE.test(String(r[9] || '').trim());
+  }).map(function (r) {
+    var created = dateStr_(r[7]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(created) && created > updatedAt) updatedAt = created;
     return {
       id: String(r[0]), title: String(r[1]), start: dateStr_(r[2]), end: dateStr_(r[3]),
       org: String(r[4] || ''), link: String(r[5] || ''), memo: String(r[6] || ''),
       category: String(r[8] || '')
     };
   });
+  return { events: events, updatedAt: updatedAt };
 }
 
 function clean_(v, max) {
@@ -139,7 +149,7 @@ function addEvent_(ev) {
 
   var id = Utilities.getUuid().substring(0, 8);
   sheet_().appendRow([
-    id, title, start, end, clean_(ev.org, 60), link.substring(0, 500), clean_(ev.memo, 500), new Date(), category
+    id, title, start, end, clean_(ev.org, 60), link.substring(0, 500), clean_(ev.memo, 500), new Date(), category, 'Y'
   ]);
   // 시트가 날짜 문자열을 날짜 형식으로 바꾸지 않도록 새 행의 날짜 칸을 텍스트로 고정
   var row = sheet_().getLastRow();

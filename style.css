@@ -63,15 +63,26 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .banner[hidden] { display: none; }
 
 /* ---------- 본문: 헤더 위로 겹치는 카드 ---------- */
-.wrap { max-width: 1100px; margin: -44px auto 0; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; position: relative; }
+.wrap { max-width: 1100px; margin: 16px auto 0; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; position: relative; }
 .cal, .agenda { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.toolbar-wrap { max-width: 1100px; margin: -44px auto 0; padding: 0 16px; position: relative; }
+.toolbar { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .filters[hidden] { display: none; }
-.filters button { border: 1px solid var(--line); background: var(--cream); border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 700; color: var(--muted); }
-.filters button:hover { background: var(--brand-soft); border-color: var(--peach); }
-.filters button[aria-pressed="true"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, #ff8a3d, var(--brand-deep)); box-shadow: 0 6px 14px rgba(242,106,27,.28); }
-.filters-note { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.filters button, .view-toggle button { border: 1px solid var(--line); background: var(--cream); border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.filters button:hover, .view-toggle button:hover { background: var(--brand-soft); border-color: var(--peach); }
+.filters button[aria-pressed="true"], .view-toggle button[aria-pressed="true"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, #ff8a3d, var(--brand-deep)); box-shadow: 0 6px 14px rgba(242,106,27,.28); }
+.filters [hidden] { display: none; }
+.view-toggle { display: none; gap: 6px; }
+.tool-row { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.search input { width: 190px; border: 1px solid var(--line); background: var(--cream); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; color: var(--ink); }
+.search input:focus { outline: 2px solid var(--brand); outline-offset: -1px; background: #fff; }
+.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.switch input { accent-color: var(--brand); width: 16px; height: 16px; }
+.filters-note { width: 100%; margin: 0; font-size: 12px; color: var(--muted); }
+.filters-note[hidden] { display: none; }
 .tag { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-deep); font-size: 11px; font-weight: 800; line-height: 18px; vertical-align: 1px; }
 .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .cal-head h2 { flex: 1; text-align: center; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
@@ -130,7 +141,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 
 /* ---------- 목록 ---------- */
 .agenda { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
-.agenda-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.agenda-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .agenda h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
 .agenda h3::before { content: ""; display: inline-block; width: 6px; height: 16px; margin-right: 8px; vertical-align: -2px; border-radius: 3px; background: var(--brand); }
 .agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -142,7 +153,13 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .agenda li.ongoing button { border-left-color: var(--ongoing); }
 .agenda li.soon button { border-left-color: var(--soon); }
 .agenda li.past button { border-left-color: var(--past); opacity: .65; }
-.a-title { font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
+.a-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
+.a-name { min-width: 0; }
+.dday { flex: none; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; line-height: 20px; background: var(--brand-soft); color: var(--brand-deep); }
+.dday.soon { background: var(--soon); color: #fff; }
+.dday.up { background: #e0f4f1; color: #167c6d; }
+.agenda-nav { display: none; width: 32px; height: 32px; flex: none; font-size: 18px; }
+.agenda-head h3 { flex: 1; }
 .a-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .empty { color: var(--muted); font-size: 14px; padding: 22px 0; text-align: center; }
 
@@ -166,11 +183,23 @@ dialog::backdrop { background: rgba(60,30,10,.45); }
 #dBody div:last-child { border-bottom: 0; }
 #dBody dt { color: var(--brand-deep); font-weight: 700; }
 #dBody dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.cal-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-add[hidden] { display: none; }
+.cal-add .ghost-btn { text-decoration: none; color: var(--ink); text-align: center; }
+.cal-add-note { width: 100%; margin: 0; font-size: 12px; color: var(--muted); }
 #dBody a { color: var(--brand-deep); word-break: break-all; }
 
 @media (max-width: 860px) {
   .wrap { grid-template-columns: 1fr; }
   .agenda { position: static; max-height: none; }
+  /* 한 줄 레이아웃: 목록/달력 중 하나만 보여 주는 전환 버튼 */
+  .view-toggle { display: flex; }
+  .wrap[data-view="list"] .cal { display: none; }
+  .wrap[data-view="cal"] .agenda { display: none; }
+  .agenda-nav { display: grid; place-items: center; }
+  .tool-row { margin-left: 0; width: 100%; }
+  .search { flex: 1; }
+  .search input { width: 100%; }
 }
 @media (max-width: 560px) {
   .top { padding: 26px 16px 60px; }
