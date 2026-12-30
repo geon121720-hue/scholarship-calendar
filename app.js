@@ -32,6 +32,12 @@
     return pool().filter(function (e) { return matches(e) && matchesQ(e) && (state.showPast || statusOf(e) !== "past"); });
   }
 
+  // 달력에는 묶음을 나눠 보여 줄 자리가 없으므로, 기준 장학금과 함께 받을 수 없는 것은 뺀다 (목록에서는 따로 묶어 보여 준다)
+  function shownInCal() {
+    var base = state.filter === "dup" ? baseEvent() : null;
+    return shown().filter(function (e) { return !base || favKey(e) === state.base || pairOf(base, e) !== "n"; });
+  }
+
   /* ---------- 날짜 유틸 (모두 "YYYY-MM-DD" 문자열로 다룬다) ---------- */
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function iso(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d); }
@@ -337,7 +343,7 @@
     var today = todayIso();
     var MAX_LANES = 4;
     // 마감이 가까운 일정부터 윗줄을 차지한다 → 줄이 모자라면 마감이 먼 일정이 +n 으로 숨는다
-    var sorted = shown().sort(byDeadline);
+    var sorted = shownInCal().sort(byDeadline);
 
     for (var w = 0; w < weeks; w++) {
       var ws = addDays(startDay, w * 7), we = addDays(ws, 6);
@@ -511,6 +517,9 @@
     var info = $("dupInfo"), d = base && dupOf(base);
     info.hidden = !base;
     info.textContent = base ? "이 장학금의 조건: " + DUP_LABEL[d.rule] + (d.note ? ". " + d.note : "") : "";
+    var out = shown().length - shownInCal().length;
+    $("dupCalInfo").hidden = !out;
+    $("dupCalInfo").textContent = "함께 받을 수 없는 " + out + "건은 달력에서 뺐어요. 남은 것 중 확인이 필요한 장학금은 목록에서 볼 수 있어요.";
   }
 
   // 성적으로 찾기: 구간별로 조건을 충족하는 장학금 수를 막대로 보여 준다. 초점을 잃지 않도록 버튼은 한 번만 만든다
@@ -809,12 +818,10 @@
     else pickFilter($("finders").contains(b) && state.filter === b.dataset.f ? "all" : b.dataset.f); // 켜진 찾기 버튼을 다시 누르면 끈다
   });
   function pickFilter(f) {
-    if (f === "dup") { openDup(null); return; }
+    // 보고 있던 화면(목록·달력)은 그대로 두고, 그 화면에 바로 적용한다
     state.filter = f;
-    if (state.filter === "fav" || state.filter === "gpa") {
-      state.selected = null;
-      if (window.matchMedia("(max-width: 860px)").matches) state.view = "list";
-    }
+    if (f === "dup") state.base = null;
+    if (f === "fav" || f === "gpa" || f === "dup") state.selected = null;
     render();
   }
   $("dupBase").addEventListener("change", function () { state.base = this.value || null; render(); });

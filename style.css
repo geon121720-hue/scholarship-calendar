@@ -398,6 +398,11 @@ dialog::backdrop { background: rgba(45, 24, 10, .62); }
   .search input { min-height: 48px; }
   .wrap[data-view="list"] .cal { display: none; }
   .wrap[data-view="cal"] .agenda { display: none; }
+  /* 성적으로 찾기·함께 받기는 고르는 칸이 있어야 하므로, 달력에서도 그 칸만 달력 위에 보여 준다 */
+  .wrap[data-view="cal"]:is([data-filter="gpa"], [data-filter="dup"]) .agenda { display: block; order: -1; }
+  .wrap[data-view="cal"] .agenda ul { display: none; }
+  .wrap[data-view="cal"] .dup-pick { margin-bottom: 0; }
+  .wrap[data-view="list"] #dupCalInfo { display: none; }
   .wrap:not([data-filter="fav"]):not([data-filter="dup"]):not([data-filter="gpa"]) .agenda-nav { display: grid; place-items: center; }
   .tool-row { margin-left: 0; width: 100%; }
   .finders { width: 100%; }
