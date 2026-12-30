@@ -93,7 +93,10 @@
 <!-- 상세 -->
 <dialog id="detailDlg">
   <form method="dialog" class="dlg">
-    <h3 id="dTitle"></h3>
+    <div class="dlg-head">
+      <h3 id="dTitle"></h3>
+      <button type="button" class="icon-btn dlg-x" data-close autofocus aria-label="닫기">✕</button>
+    </div>
     <dl id="dBody"></dl>
     <button type="button" class="ghost-btn" id="dDup" hidden></button>
     <div class="cal-add" id="dCalAdd" hidden></div>

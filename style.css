@@ -193,6 +193,16 @@ dialog { border: 0; border-radius: 24px; padding: 0; width: min(450px, calc(100v
 dialog::backdrop { background: rgba(60,30,10,.45); }
 .dlg { padding: 24px 22px 20px; display: grid; gap: 12px; border-top: 6px solid var(--brand); }
 .dlg h3 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+/* 창보다 내용이 길면 창 안에서 스크롤하고, 창이 열려 있는 동안 뒤 페이지는 멈춘다 */
+.dlg { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+html:has(dialog[open]) { overflow: hidden; }
+html:has(dialog[open]) body { padding-right: var(--scrollbar, 0px); }
+/* 상세 창은 제목과 X를 위에 고정 (grid 안에서는 sticky가 자기 줄을 못 벗어나서 flex로 둔다) */
+#detailDlg .dlg { display: flex; flex-direction: column; padding-top: 0; }
+#detailDlg .dlg > * { flex: none; }
+.dlg-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; gap: 10px; margin: 0 -22px; padding: 18px 16px 10px 22px; background: #fff; }
+.dlg-head h3 { flex: 1; min-width: 0; padding-top: 6px; word-break: break-word; }
+.dlg-x { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 17px; color: var(--ink); cursor: pointer; }
 .dlg label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .dlg input, .dlg textarea, .dlg select { font: inherit; font-weight: 400; color: var(--ink); border: 1px solid var(--line); background: var(--cream); border-radius: 12px; padding: 10px 12px; width: 100%; }
 .dlg input:focus, .dlg textarea:focus, .dlg select:focus { outline: 2px solid var(--brand); outline-offset: -1px; background: #fff; }

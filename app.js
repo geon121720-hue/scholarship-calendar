@@ -451,6 +451,13 @@
     info.textContent = base ? "이 장학금의 조건: " + DUP_LABEL[d.rule] + (d.note ? ". " + d.note : "") : "";
   }
 
+  // 창이 열리면 뒤 페이지의 스크롤바가 사라지므로(style.css), 그 폭만큼 채워 화면이 옆으로 밀리지 않게 한다
+  function openDlg(id) {
+    var root = document.documentElement;
+    root.style.setProperty("--scrollbar", window.innerWidth - root.clientWidth + "px");
+    $(id).showModal();
+  }
+
   /* ---------- 상세 ---------- */
   var currentDetail = null;
   function renderDetailFav() {
@@ -511,7 +518,8 @@
     $("dDup").hidden = !mates;
     $("dDup").textContent = "함께 받을 수 있는 장학금 " + mates + "건 보기";
     $("dDelete").hidden = !state.password || !!ev.gone;
-    $("detailDlg").showModal();
+    openDlg("detailDlg");
+    $("detailDlg").querySelector(".dlg").scrollTop = 0; // 앞서 본 공고의 스크롤 위치가 남지 않게
   }
 
   /* ---------- 캘린더에 마감일 추가 (구글 링크 / .ics 파일) ---------- */
@@ -562,7 +570,7 @@
   function openPw() {
     if (state.password) { openAdd(); return; }
     $("pwInput").value = ""; $("pwMsg").textContent = "";
-    $("pwDlg").showModal();
+    openDlg("pwDlg");
     $("pwInput").focus();
   }
 
@@ -570,7 +578,7 @@
     $("addForm").reset();
     $("addMsg").textContent = ""; $("addMsg").className = "msg";
     $("fStart").value = state.selected || todayIso();
-    $("addDlg").showModal();
+    openDlg("addDlg");
     $("fTitle").focus();
   }
 
