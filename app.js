@@ -822,6 +822,8 @@
     state.filter = f;
     if (f === "dup") state.base = null;
     if (f === "fav" || f === "gpa" || f === "dup") state.selected = null;
+    // 관심 표시가 하나도 없으면 달력이 비어 보이기만 하므로, 안내가 있는 목록을 보여 준다
+    if (f === "fav" && !favs.length && window.matchMedia("(max-width: 860px)").matches) state.view = "list";
     render();
   }
   $("dupBase").addEventListener("change", function () { state.base = this.value || null; render(); });
