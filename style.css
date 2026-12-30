@@ -254,7 +254,7 @@ html:has(dialog[open]) body { padding-right: var(--scrollbar, 0px); }
 .seg { background: var(--board-deep); border-radius: 6px; }
 .seg::before { background: var(--pin); border-radius: 4px; box-shadow: none; transition: transform .22s var(--ease-out); }
 .seg button { border-radius: 4px; color: var(--on-board); transition: color .15s ease; }
-.seg button:hover { color: var(--ink); }
+.seg button:hover { color: var(--brand-deep); }
 .seg button[aria-pressed="true"] { color: #fff; }
 .seg button:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
 .finders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -298,13 +298,12 @@ html:has(dialog[open]) body { padding-right: var(--scrollbar, 0px); }
 .agenda-head { margin: 4px 0 14px; }
 .agenda ul { gap: 22px; padding: 4px 0 8px; }
 .agenda li { color: var(--ink); }
-.agenda li button.a-main, .agenda li.past button.a-main { position: relative; padding: 18px 0 0; background: var(--paper); border: 0; border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); transition: transform .16s var(--ease-out); }
+.agenda li button.a-main, .agenda li.past button.a-main { position: relative; padding: 18px 0 0; background: var(--paper); border: 0; border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); transition: transform .16s var(--ease-out), box-shadow .16s var(--ease-out); }
 .agenda li button.a-main::before { left: calc(50% - 8px); top: -7px; }
-.agenda li:nth-child(even) button.a-main { transform: rotate(.5deg); }
-.agenda li:nth-child(odd) button.a-main { transform: rotate(-.4deg); }
 .agenda li button.a-main:active { transform: scale(.98); }
 @media (hover: hover) and (pointer: fine) {
-  .agenda li button.a-main:hover { transform: translateY(-2px); background: var(--paper); box-shadow: var(--shadow); }
+  .agenda li:not(.grp):not(.empty):hover { transform: translateY(-4px); }
+  .agenda li button.a-main:hover { transform: none; background: var(--paper); box-shadow: 0 14px 24px rgba(90, 36, 0, .34); }
   .finders button:hover { background: var(--board-deep); }
   .finders button[aria-pressed="true"]:hover { background: var(--pin); }
 }
@@ -366,7 +365,7 @@ body {
 .cal::after, .agenda li:not(.grp):not(.empty)::after { right: -8px; bottom: -8px; left: auto; top: auto; border-width: 0 4px 4px 0; }
 .agenda li:not(.grp):not(.empty) { position: relative; }
 .agenda li button.a-main::before { display: none; }
-.agenda li button.a-main, .agenda li:nth-child(n) button.a-main { transform: none; }
+.agenda li:not(.grp):not(.empty) { transition: transform .16s var(--ease-out); }
 
 .dup-pick::before, .dlg-pin { display: none; }
 
@@ -381,7 +380,8 @@ dialog::backdrop { background: rgba(45, 24, 10, .62); }
 .danger-btn { border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .agenda li button.a-main, .finders button, .primary-btn { transition: none; }
+  .agenda li:not(.grp):not(.empty):hover { transform: none; }
+  .agenda li:not(.grp):not(.empty), .agenda li button.a-main, .finders button, .primary-btn { transition: none; }
   .func-menu, dialog { transition-property: opacity; }
   @starting-style { .func-menu, dialog[open] { transform: none; } }
 }
