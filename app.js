@@ -285,10 +285,8 @@
     var weeks = Math.ceil((first.getDay() + new Date(state.year, state.month + 1, 0).getDate()) / 7);
     var today = todayIso();
     var MAX_LANES = 4;
-    // 시작일이 빠른 순, 같으면 긴 일정 먼저 → 같은 일정은 주마다 비슷한 줄에 놓인다
-    var sorted = shown().sort(function (a, b) {
-      return a.start < b.start ? -1 : a.start > b.start ? 1 : (endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0);
-    });
+    // 마감이 가까운 일정부터 윗줄을 차지한다 → 줄이 모자라면 마감이 먼 일정이 +n 으로 숨는다
+    var sorted = shown().sort(byDeadline);
 
     for (var w = 0; w < weeks; w++) {
       var ws = addDays(startDay, w * 7), we = addDays(ws, 6);
@@ -317,16 +315,17 @@
       // 일정 띠: 주 안에서 시작 칸~끝 칸을 하나의 막대로 잇는다
       var bars = document.createElement("div");
       bars.className = "week-bars";
-      var laneEnd = [];           // 줄별 마지막으로 차지한 칸 번호
+      var lanes = [];             // 줄별로 이미 차지한 칸 (lanes[줄][칸] = true)
       var hidden = [0, 0, 0, 0, 0, 0, 0];
       sorted.forEach(function (ev) {
         if (ev.start > we || endOf(ev) < ws) return;
         var s0 = Math.max(0, diffDays(ws, ev.start));
         var e0 = Math.min(6, diffDays(ws, endOf(ev)));
         var lane = 0;
-        while (lane < laneEnd.length && laneEnd[lane] >= s0) lane++;
-        laneEnd[lane] = e0;
+        while (lane < MAX_LANES && lanes[lane] && lanes[lane].slice(s0, e0 + 1).some(Boolean)) lane++;
         if (lane >= MAX_LANES) { for (var c = s0; c <= e0; c++) hidden[c]++; return; }
+        if (!lanes[lane]) lanes[lane] = [];
+        for (var k = s0; k <= e0; k++) lanes[lane][k] = true;
         var bar = document.createElement("button");
         bar.type = "button";
         bar.className = "bar " + statusOf(ev) + (ev.start >= ws ? " starts" : "") + (endOf(ev) <= we ? " ends" : "");
