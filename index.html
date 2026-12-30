@@ -16,7 +16,6 @@
       <span class="brand-mark" aria-hidden="true"><b></b><img src="logo.png" alt="" onload="this.parentNode.classList.add('has-logo')" onerror="this.remove()"></span>
       <h1>장학소식 <em>캘린더</em></h1>
     </div>
-    <p class="top-sub">신청 기간과 마감일을 한눈에 확인하세요.</p>
   </div>
 </header>
 
@@ -36,6 +35,8 @@
       <button type="button" data-f="t" aria-pressed="false">등록금 지원</button>
       <button type="button" data-f="n" aria-pressed="false">등록금 외 지원</button>
       <button type="button" data-f="u" id="uBtn" aria-pressed="false" hidden>분류 전</button>
+      <button type="button" data-f="dup" aria-pressed="false">함께 받기</button>
+      <button type="button" data-f="fav" aria-pressed="false">★ 관심</button>
     </div>
     <div class="tool-row">
       <label class="search"><span class="sr-only">장학 검색</span>
@@ -74,6 +75,11 @@
       <button class="icon-btn agenda-nav" id="next2" aria-label="다음 달">›</button>
       <button class="ghost-btn" id="clearDay" hidden>이 달 전체 보기</button>
     </div>
+    <div class="dup-pick" id="dupPick" hidden>
+      <label for="dupBase">기준 장학금을 고르면 함께 받을 수 있는 것끼리 묶어 드려요</label>
+      <select id="dupBase"></select>
+      <p id="dupInfo" hidden></p>
+    </div>
     <ul id="agendaList"></ul>
   </aside>
 </main>
@@ -86,11 +92,16 @@
 <!-- 상세 -->
 <dialog id="detailDlg">
   <form method="dialog" class="dlg">
-    <h3 id="dTitle"></h3>
+    <div class="dlg-head">
+      <h3 id="dTitle"></h3>
+      <button type="button" class="icon-btn dlg-x" data-close autofocus aria-label="닫기">✕</button>
+    </div>
     <dl id="dBody"></dl>
+    <button type="button" class="ghost-btn" id="dDup" hidden></button>
     <div class="cal-add" id="dCalAdd" hidden></div>
     <div class="dlg-actions">
       <button type="button" class="danger-btn" id="dDelete" hidden>삭제</button>
+      <button type="button" class="ghost-btn fav-btn" id="dFav" aria-pressed="false">☆ 관심 표시</button>
       <span class="spacer"></span>
       <button class="ghost-btn" value="close">닫기</button>
     </div>
