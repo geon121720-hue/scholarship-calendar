@@ -12,6 +12,7 @@ var HEADERS = ['id', 'title', 'start', 'end', 'org', 'link', 'memo', 'createdAt'
 var CATEGORIES = ['등록금지원', '등록금외지원', '등록금지원+등록금외지원'];
 var MAX_FAILS = 5;             // 연속 실패 허용 횟수
 var LOCK_MINUTES = 10;         // 초과 시 잠금 시간
+var MAX_BODY = 10000;          // 요청 본문 최대 글자 수
 
 function doGet() {
   var data = readAll_();
@@ -19,13 +20,19 @@ function doGet() {
 }
 
 function doPost(e) {
+  // 지나치게 큰 요청과 잠금 중인 요청은 순서를 기다리지 않고 바로 거절한다
+  var raw = e && e.postData && e.postData.contents;
+  if (!raw || raw.length > MAX_BODY) return json_({ ok: false, error: 'bad_request' });
+  if (isLocked_(PropertiesService.getScriptProperties())) return json_({ ok: false, error: 'locked' });
+
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     var body;
-    try { body = JSON.parse(e.postData.contents); }
+    try { body = JSON.parse(raw); }
     catch (err) { return json_({ ok: false, error: 'bad_request' }); }
 
+    if (!body || typeof body !== 'object') return json_({ ok: false, error: 'bad_request' });
     var auth = checkPassword_(body.password);
     if (auth !== 'ok') return json_({ ok: false, error: auth });
 
@@ -46,14 +53,16 @@ function doPost(e) {
 
 /* ---------- 인증 ---------- */
 
+function isLocked_(props) {
+  return Number(props.getProperty('LOCKED_UNTIL') || 0) > Date.now();
+}
+
 function checkPassword_(input) {
   var props = PropertiesService.getScriptProperties();
   var real = props.getProperty('ADMIN_PASSWORD');
   if (!real) return 'not_configured';
 
-  var now = Date.now();
-  var lockedUntil = Number(props.getProperty('LOCKED_UNTIL') || 0);
-  if (lockedUntil > now) return 'locked';
+  if (isLocked_(props)) return 'locked';
 
   if (typeof input === 'string' && safeEqual_(input, real)) {
     props.deleteProperty('FAILS');
@@ -62,7 +71,7 @@ function checkPassword_(input) {
 
   var fails = Number(props.getProperty('FAILS') || 0) + 1;
   if (fails >= MAX_FAILS) {
-    props.setProperty('LOCKED_UNTIL', String(now + LOCK_MINUTES * 60 * 1000));
+    props.setProperty('LOCKED_UNTIL', String(Date.now() + LOCK_MINUTES * 60 * 1000));
     props.deleteProperty('FAILS');
   } else {
     props.setProperty('FAILS', String(fails));
@@ -102,8 +111,9 @@ function dateStr_(v) {
   return String(v || '');
 }
 
-// approved 열에 N / 확인필요 / 비공개 등을 적으면 사이트에 표시하지 않는다. (빈 칸은 공개)
-var HIDE_RE = /^(n|no|false|x|0|확인필요|미승인|비공개|보류)$/i;
+// approved 열이 빈 칸이거나 Y(Y, yes, TRUE)일 때만 공개한다. 그 밖의 값은 모두 숨긴다.
+var SHOW_RE = /^(y|yes|true)?$/i;
+function isPublic_(v) { return SHOW_RE.test(String(v == null ? '' : v).trim()); }
 
 function readAll_() {
   var sh = sheet_();
@@ -112,7 +122,7 @@ function readAll_() {
   var rows = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
   var updatedAt = '';
   var events = rows.filter(function (r) {
-    return r[0] && r[1] && !HIDE_RE.test(String(r[9] || '').trim());
+    return r[0] && r[1] && isPublic_(r[9]);
   }).map(function (r) {
     var created = dateStr_(r[7]);
     if (/^\d{4}-\d{2}-\d{2}$/.test(created) && created > updatedAt) updatedAt = created;

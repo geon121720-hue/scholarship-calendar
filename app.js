@@ -691,7 +691,9 @@
   }
   $("grid").addEventListener("click", function (e) { pickDay(e.target.closest(".day")); });
   $("grid").addEventListener("keydown", function (e) {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickDay(e.target.closest(".day")); }
+    var cell = e.target.closest(".day");
+    if (!cell) return; // 일정 띠(버튼)의 Enter·Space는 그대로 두어 상세 창이 열리게 한다
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickDay(cell); }
   });
 
   document.querySelectorAll("[data-close]").forEach(function (b) {

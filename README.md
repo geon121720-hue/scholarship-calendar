@@ -83,7 +83,7 @@ window.CONFIG = { API_URL: "https://script.google.com/macros/s/.../exec" };
 
 `id, title, start, end, org, link, memo, createdAt, category, approved`
 
-- **approved**: 비워 두거나 `Y`면 사이트에 표시됩니다. `N`, `확인필요`, `비공개`, `보류`를 적으면 숨겨집니다. 이미지 공지에서 읽은 날짜처럼 확인이 필요한 행은 먼저 `확인필요`로 두세요.
+- **approved**: 비워 두거나 `Y`면 사이트에 표시됩니다. `N`, `확인필요`, `보류`처럼 **그 밖의 값을 적으면 모두 숨겨집니다.** 이미지 공지에서 읽은 날짜처럼 확인이 필요한 행은 먼저 `확인필요`로 두세요.
 - **createdAt**: 가장 최근 값이 사이트 하단의 "정보 업데이트" 날짜로 표시됩니다.
 - Code.gs를 고친 뒤에는 배포 관리 → 연필 → 새 버전 → 배포로 갱신해야 위 기능이 적용됩니다. (URL은 그대로 유지)
 
