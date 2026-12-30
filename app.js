@@ -307,7 +307,7 @@
     if (state.filter === "u" && !hasU) state.filter = "all";
     $("filters").hidden = !state.events.length && !favs.length;
     Array.prototype.forEach.call(document.querySelectorAll('#filters [data-f="t"], #filters [data-f="n"]'), function (b) { b.hidden = !state.hasCat; });
-    document.querySelector('#filters [data-f="fav"]').textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
+    $("favLabel").textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
     $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && !state.hasCat;
     $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
       : state.filter === "gpa" ? "공고에 적힌 성적 기준만 비교해요. 직전 학기인지 전체 평점인지는 공고마다 다르니 꼭 확인하세요."
@@ -315,7 +315,13 @@
       : favSaved ? "관심 표시는 지금 쓰는 브라우저에만 저장돼요."
         : "이 브라우저에는 저장할 수 없어서, 창을 닫으면 관심 표시가 사라져요.";
     $("uBtn").hidden = !hasU;
-    Array.prototype.forEach.call(document.querySelectorAll("#filters [data-f]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)); });
+    Array.prototype.forEach.call(document.querySelectorAll("#toolbar [data-f]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)); });
+    // 메뉴 안에 있는 기능을 켜 두면, 메뉴가 닫혀도 보이도록 ✕ 표시를 기본 버튼 옆에 둔다
+    var mode = document.querySelector('#funcMenu [data-f="' + state.filter + '"] b');
+    $("modeChip").hidden = !mode;
+    $("modeChip").textContent = mode ? mode.textContent + " ✕" : "";
+    $("modeChip").setAttribute("aria-label", mode ? mode.textContent + " 끄기" : "");
+    $("pastChip").hidden = !state.showPast;
     Array.prototype.forEach.call(document.querySelectorAll("#viewToggle [data-v]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === state.view)); });
     document.querySelector(".wrap").dataset.view = state.view;
     document.querySelector(".wrap").dataset.filter = state.filter;
@@ -431,7 +437,7 @@
       var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
       li0.className = "empty";
-      li0.textContent = fav && !favs.length ? "아직 관심 표시한 장학이 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
+      li0.textContent = fav && !favs.length ? "아직 관심 표시한 장학이 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
       list.appendChild(li0);
       return;
     }
@@ -779,19 +785,35 @@
     b.addEventListener("click", function () { b.closest("dialog").close(); });
   });
 
-  $("filters").addEventListener("click", function (e) {
+  /* 기능 메뉴: 검색창을 누르면 열리고, 검색어를 쓰는 동안에는 결과를 가리지 않게 닫는다 */
+  function showMenu(on) { $("funcMenu").hidden = !on; }
+  ["focus", "click"].forEach(function (n) { $("q").addEventListener(n, function () { showMenu(!this.value); }); });
+  document.addEventListener("click", function (e) { if (!$("toolRow").contains(e.target)) showMenu(false); });
+  $("toolRow").addEventListener("focusout", function (e) { if (e.relatedTarget && !this.contains(e.relatedTarget)) showMenu(false); });
+  $("toolRow").addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || $("funcMenu").hidden) return;
+    e.preventDefault(); $("q").focus(); showMenu(false);
+  });
+  $("modeChip").addEventListener("click", function () { state.filter = "all"; state.selected = null; render(); document.querySelector('#filters [data-f="all"]').focus(); });
+  $("pastChip").addEventListener("click", function () { state.showPast = $("showPast").checked = false; render(); document.querySelector('#filters [data-f="all"]').focus(); });
+
+  $("toolbar").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]");
     if (!b) return;
-    if (b.dataset.f === "dup") { openDup(null); return; }
-    state.filter = b.dataset.f;
+    if ($("funcMenu").contains(b)) { pickFilter(b.dataset.f); showMenu(false); $("modeChip").focus(); }
+    else pickFilter(b.dataset.f);
+  });
+  function pickFilter(f) {
+    if (f === "dup") { openDup(null); return; }
+    state.filter = f;
     if (state.filter === "fav" || state.filter === "gpa") {
       state.selected = null;
       if (window.matchMedia("(max-width: 860px)").matches) state.view = "list";
     }
     render();
-  });
+  }
   $("dupBase").addEventListener("change", function () { state.base = this.value || null; render(); });
-  $("q").addEventListener("input", function () { state.q = this.value; state.selected = null; render(); });
+  $("q").addEventListener("input", function () { state.q = this.value; state.selected = null; showMenu(!this.value); render(); });
   $("showPast").addEventListener("change", function () { state.showPast = this.checked; render(); });
   $("viewToggle").addEventListener("click", function (e) {
     var b = e.target.closest("[data-v]");
