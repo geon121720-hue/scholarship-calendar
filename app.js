@@ -307,6 +307,7 @@
     if (state.filter === "u" && !hasU) state.filter = "all";
     $("filters").hidden = !state.events.length && !favs.length;
     $("catSeg").hidden = !state.hasCat;
+    $("finders").hidden = !state.events.length;
     $("favLabel").textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
     $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && !state.hasCat;
     $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
@@ -461,15 +462,19 @@
       var t = document.createElement("div"); t.className = "a-title";
       var name = document.createElement("span"); name.className = "a-name";
       if (ev.gone) { var gn = document.createElement("span"); gn.className = "tag gone"; gn.textContent = "목록에서 내려감"; name.appendChild(gn); }
-      if (ev.category) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = CAT_SHORT[ev.category]; name.appendChild(tag); }
       name.appendChild(document.createTextNode(ev.title));
       t.appendChild(name);
-      if (dd) { var bd = document.createElement("span"); bd.className = "dday " + dd.cls; bd.textContent = dd.text; t.appendChild(bd); }
       var m = document.createElement("div"); m.className = "a-meta";
-      m.textContent = fmtRange(ev) + " · " + STATUS_LABEL[st] + (ev.org ? " · " + ev.org : "");
+      m.textContent = fmtRange(ev) + (ev.org ? " · " + ev.org : "");
       b.appendChild(t); b.appendChild(m);
       var note = dup ? dupOf(ev).note : gpa ? (gpaOf(ev) || {}).text : "";
       if (note) { var dn = document.createElement("div"); dn.className = "a-dup"; dn.textContent = note; b.appendChild(dn); }
+      // 공고 아래의 뜯는 쪽지: 남은 날, 구분, 상태
+      var tabs = document.createElement("div"); tabs.className = "a-tabs";
+      [[dd ? dd.text : "마감", "t-day"], [CAT_SHORT[ev.category] || "분류 전", "t-cat"], [STATUS_LABEL[st], "t-st"]].forEach(function (x) {
+        var s = document.createElement("span"); s.className = x[1]; s.textContent = x[0]; tabs.appendChild(s);
+      });
+      b.appendChild(tabs);
       b.addEventListener("click", function () { openDetail(ev); });
       li.appendChild(b);
       var on = isFav(ev);
@@ -477,7 +482,7 @@
       s.type = "button"; s.className = "star"; s.dataset.fav = favKey(ev);
       s.setAttribute("aria-pressed", String(on));
       s.setAttribute("aria-label", "관심 표시: " + ev.title);
-      s.textContent = on ? "★" : "☆";
+      s.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
       s.addEventListener("click", function () {
         toggleFav(ev);
         // 목록을 새로 그리므로, 키보드 사용자를 위해 같은 별로 초점을 되돌린다
@@ -801,7 +806,7 @@
     var b = e.target.closest("[data-f]");
     if (!b) return;
     if ($("funcMenu").contains(b)) { pickFilter(b.dataset.f); showMenu(false); $("modeChip").focus(); }
-    else pickFilter(b.dataset.f);
+    else pickFilter($("finders").contains(b) && state.filter === b.dataset.f ? "all" : b.dataset.f); // 켜진 찾기 버튼을 다시 누르면 끈다
   });
   function pickFilter(f) {
     if (f === "dup") { openDup(null); return; }

@@ -21,3 +21,6 @@ desktop.ini
 *.log
 *.tmp
 node_modules/
+
+.claude/launch.json
+.impeccable/

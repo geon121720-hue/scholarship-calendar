@@ -5,17 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>장학소식 캘린더</title>
 <meta name="description" content="장학 소식을 달력으로 한눈에 확인하세요.">
+<meta name="theme-color" content="#ff9d5c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@800;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <div class="top-deco" aria-hidden="true"><i class="c1"></i><i class="c2"></i></div>
   <div class="top-inner">
-    <p class="eyebrow">KMU SCHOLARSHIP NEWS</p>
     <div class="brand" id="logo" title="장학소식 캘린더">
       <span class="brand-mark" aria-hidden="true"><b></b><img src="logo.png" alt="" onload="this.parentNode.classList.add('has-logo')" onerror="this.remove()"></span>
-      <h1>장학소식 <em>캘린더</em></h1>
+      <h1>장학소식 캘린더</h1>
     </div>
+    <span class="org">FRAME</span>
   </div>
 </header>
 
@@ -35,14 +38,16 @@
       <button type="button" class="chip" id="modeChip" hidden></button>
       <button type="button" class="chip" id="pastChip" aria-label="지난 일정 보기 끄기" hidden>지난 일정 ✕</button>
     </div>
+    <div class="finders" id="finders" role="group" aria-label="나에게 맞는 장학 찾기">
+      <button type="button" data-f="gpa" aria-pressed="false">내 성적으로 찾기</button>
+      <button type="button" data-f="dup" aria-pressed="false">함께 받기</button>
+    </div>
     <div class="tool-row" id="toolRow">
       <label class="search"><span class="sr-only">장학 검색</span>
         <input type="search" id="q" placeholder="검색 · 기능 더 보기" autocomplete="off" aria-describedby="qHint">
       </label>
       <span class="sr-only" id="qHint">누르면 바로 아래에 기능 메뉴가 열려요.</span>
       <div class="func-menu" id="funcMenu" role="group" aria-label="기능" hidden>
-        <button type="button" data-f="gpa" aria-pressed="false"><b>성적으로 찾기</b><span>내 평점에 맞는 장학금</span></button>
-        <button type="button" data-f="dup" aria-pressed="false"><b>함께 받기</b><span>중복으로 받을 수 있는 장학금</span></button>
         <button type="button" data-f="fav" aria-pressed="false"><b id="favLabel">★ 관심</b><span>별표해 둔 장학금 모아 보기</span></button>
         <button type="button" data-f="u" id="uBtn" aria-pressed="false" hidden><b>분류 전</b><span>구분이 아직 없는 장학금</span></button>
         <label class="switch"><input type="checkbox" id="showPast"><span>지난 일정 보기</span></label>
@@ -59,9 +64,9 @@
 <main class="wrap" data-view="list">
   <section class="cal" aria-label="달력">
     <div class="cal-head">
-      <button class="icon-btn" id="prev" aria-label="이전 달">‹</button>
+      <button class="icon-btn" id="prev" aria-label="이전 달"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2 id="monthLabel"></h2>
-      <button class="icon-btn" id="next" aria-label="다음 달">›</button>
+      <button class="icon-btn" id="next" aria-label="다음 달"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <button class="ghost-btn" id="today">오늘</button>
     </div>
     <div class="dow" aria-hidden="true">
@@ -78,9 +83,9 @@
 
   <aside class="agenda" aria-label="장학 목록">
     <div class="agenda-head">
-      <button class="icon-btn agenda-nav" id="prev2" aria-label="이전 달">‹</button>
+      <button class="icon-btn agenda-nav" id="prev2" aria-label="이전 달"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h3 id="agendaTitle"></h3>
-      <button class="icon-btn agenda-nav" id="next2" aria-label="다음 달">›</button>
+      <button class="icon-btn agenda-nav" id="next2" aria-label="다음 달"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <button class="ghost-btn" id="clearDay" hidden>이 달 전체 보기</button>
     </div>
     <div class="dup-pick" id="dupPick" hidden>
@@ -108,7 +113,7 @@
   <form method="dialog" class="dlg">
     <div class="dlg-head">
       <h3 id="dTitle"></h3>
-      <button type="button" class="icon-btn dlg-x" data-close autofocus aria-label="닫기">✕</button>
+      <button type="button" class="icon-btn dlg-x" data-close autofocus aria-label="닫기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <dl id="dBody"></dl>
     <button type="button" class="ghost-btn" id="dDup" hidden></button>
