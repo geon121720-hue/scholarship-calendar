@@ -8,14 +8,15 @@
   var FAV_KEY = DEMO ? "scholar_demo_favorites_v1" : "scholar_favorites_v1";
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false, base: null };
+  var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false, base: null, band: null };
   var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
   var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
   function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
-  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전, fav=관심 표시한 장학, dup=함께 받기. 둘 다 해당하는 장학은 t·n 양쪽에 표시
+  // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전, fav=관심 표시한 장학, dup=함께 받기, gpa=성적으로 찾기. 둘 다 해당하는 장학은 t·n 양쪽에 표시
   function matches(ev) {
     var f = state.filter;
     if (f === "all" || f === "fav" || f === "dup") return true;
+    if (f === "gpa") return !state.band || gpaFit(ev, state.band) !== "n";
     if (f === "u") return !ev.category;
     if (ev.category === CAT_B) return true;
     return f === "t" ? ev.category === CAT_T : ev.category === CAT_N;
@@ -79,8 +80,8 @@
   function sampleEvents() {
     var t = todayIso();
     return [
-      { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다. [중복: 등록금 범위 내 | 등록금] 등록금 범위 안에서 다른 장학금과 함께 받을 수 있어요.", category: CAT_T },
-      { id: "s2", title: "교내 성적우수 장학금 신청", start: addDays(t, 3), end: addDays(t, 14), org: "학생지원팀", link: "", memo: "샘플 데이터입니다.", category: CAT_B },
+      { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다. 직전학기 성적 80점 이상. [중복: 등록금 범위 내 | 등록금] 등록금 범위 안에서 다른 장학금과 함께 받을 수 있어요.", category: CAT_T },
+      { id: "s2", title: "교내 성적우수 장학금 신청", start: addDays(t, 3), end: addDays(t, 14), org: "학생지원팀", link: "", memo: "샘플 데이터입니다. 직전학기 평점 3.5/4.5 이상.", category: CAT_B },
       { id: "s3", title: "지역 인재 장학생 선발", start: addDays(t, 8), end: "", org: "○○재단", link: "", memo: "샘플 데이터입니다. [중복: 생활비끼리 불가 | 생활비 | 근로 가능] 다른 생활비 장학금은 안 돼요.", category: CAT_N }
     ];
   }
@@ -174,6 +175,48 @@
     return state.base ? state.events.filter(function (e) { return favKey(e) === state.base; })[0] || null : null;
   }
 
+  /* ---------- 성적으로 찾기 ----------
+     memo 문장에서 "평점 3.5/4.5 이상", "평점 B0 이상", "성적 80점 이상", "성적 무관" 같은 말을 읽는다. (형식은 README 참고)
+     읽지 못하면 조건이 없는 것으로 보지 않고 "적혀 있지 않음"으로 따로 묶는다. 고른 성적은 저장하지도 보내지도 않는다. */
+  var GPA_BANDS = [ // 4.5 만점. lo 이상 hi 이하
+    { lo: 4, hi: 4.5, label: "4.0~", name: "4.0 이상" },
+    { lo: 3.5, hi: 3.99, label: "3.5~", name: "3.5~3.99" },
+    { lo: 3, hi: 3.49, label: "3.0~", name: "3.0~3.49" },
+    { lo: 2.5, hi: 2.99, label: "2.5~", name: "2.5~2.99" },
+    { lo: 2, hi: 2.49, label: "2.0~", name: "2.0~2.49" },
+    { lo: 0, hi: 1.99, label: "~1.99", name: "2.0 미만" }
+  ];
+  var GPA_GROUPS = [
+    ["y", "성적 조건을 충족해요", "학년, 소득, 전공 같은 다른 조건은 공고에서 확인하세요."],
+    ["?", "성적 확인이 필요해요", "구간 안에서 갈리거나, 100점 환산·4.3 만점처럼 기준이 달라요. 정확한 점수로 확인하세요."],
+    ["u", "성적 조건이 적혀 있지 않아요", "조건이 없다는 뜻은 아니에요. 원문 공고를 확인하세요."]
+  ];
+  var LETTER = { A: 4, B: 3, C: 2, D: 1 };
+  // 읽은 조건: { min, max, text } — min 미만이면 불가, max 이상이면 충족, 그 사이는 확인 필요. 못 읽으면 null
+  function gpaOf(ev) {
+    var t = memoText(ev), min = Infinity, max = -Infinity, texts = [], m;
+    if (/성적\s*(?:조건|제한|기준)?\s*(?:없음|무관)/.test(t)) return { min: 0, max: 0, text: "성적 조건 없음" };
+    var re = /(\d\.\d+)\s*\/\s*(4\.[35])\s*이상|(?:평점|평균|성적)\s*(?:평균\s*)?(?:(\d\.\d+)\s*이상|([A-D])\s*([+0]?)\s*이상|(?:백분위\s*)?(\d{2,3})\s*점?\s*이상)|백분위\s*(\d{2,3})\s*점?\s*이상/g;
+    while ((m = re.exec(t))) {
+      var lo, hi, score = m[6] || m[7];
+      if (score) { lo = 0; hi = +score <= 80 ? 3 : 9; } // 100점 환산표는 학교마다 달라 B0(80점대)부터만 충족으로 본다
+      else if (m[1] && m[2] === "4.3") { lo = +m[1] * 4.5 / 4.3; hi = +m[1] + 0.2; } // 비율 환산과 학점(B+ = 3.3 = 3.5) 환산 사이는 확인 필요
+      else { lo = hi = m[4] ? LETTER[m[4]] + (m[5] === "+" ? 0.5 : 0) : +(m[1] || m[3]); }
+      min = Math.min(min, lo); max = Math.max(max, hi);
+      // 화면에 보일 문장: 앞쪽 구분 기호 다음부터, 바로 뒤 괄호까지
+      var before = t.slice(0, m.index).split(/[,·(;\n]|\.\s/).pop();
+      var after = /^\s*\([^)]*\)/.exec(t.slice(re.lastIndex));
+      texts.push((before + m[0] + (after ? after[0] : "")).trim());
+    }
+    return texts.length ? { min: min, max: max, text: texts.join(", ") } : null;
+  }
+  // y=충족, ?=확인 필요, u=조건이 안 적혀 있음, n=미달
+  function gpaFit(ev, band) {
+    var g = gpaOf(ev);
+    if (!g) return "u";
+    return band.lo >= g.max ? "y" : band.hi < g.min ? "n" : "?";
+  }
+
   /* ---------- 관심 표시: 서버에 보내지 않고 이 브라우저에만 저장 ---------- */
   // 공고 내용도 함께 저장해 둔다 → 시트에서 지워진 공고도 관심 목록에는 남는다
   var favs = [], favSaved = true;
@@ -265,8 +308,9 @@
     $("filters").hidden = !state.events.length && !favs.length;
     Array.prototype.forEach.call(document.querySelectorAll('#filters [data-f="t"], #filters [data-f="n"]'), function (b) { b.hidden = !state.hasCat; });
     document.querySelector('#filters [data-f="fav"]').textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
-    $("filtersNote").hidden = state.filter !== "fav" && state.filter !== "dup" && !state.hasCat;
+    $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && !state.hasCat;
     $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
+      : state.filter === "gpa" ? "공고에 적힌 성적 기준만 비교해요. 직전 학기인지 전체 평점인지는 공고마다 다르니 꼭 확인하세요."
       : state.filter !== "fav" ? "등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요."
       : favSaved ? "관심 표시는 지금 쓰는 브라우저에만 저장돼요."
         : "이 브라우저에는 저장할 수 없어서, 창을 닫으면 관심 표시가 사라져요.";
@@ -356,25 +400,33 @@
     var ms = iso(state.year, state.month, 1);
     var me = iso(state.year, state.month, new Date(state.year, state.month + 1, 0).getDate());
     var q = state.q.trim();
-    var inScope, title, fav = state.filter === "fav", dup = state.filter === "dup";
+    var inScope, title, fav = state.filter === "fav", dup = state.filter === "dup", gpa = state.filter === "gpa";
     $("clearDay").hidden = true;
     if (state.selected) {
       inScope = function (e) { return e.start <= state.selected && state.selected <= endOf(e); };
       title = fmt(state.selected) + (fav ? " 관심 일정" : " 일정");
-      $("clearDay").textContent = fav ? "관심 전체 보기" : dup ? "전체 보기" : "이 달 전체 보기";
+      $("clearDay").textContent = fav ? "관심 전체 보기" : dup || gpa ? "전체 보기" : "이 달 전체 보기";
       $("clearDay").hidden = false;
-    } else if (q || fav || dup) { // 검색 결과, 관심 목록, 함께 받기는 달과 상관없이 모두 보여 준다
+    } else if (q || fav || dup || gpa) { // 검색 결과, 관심 목록, 함께 받기, 성적으로 찾기는 달과 상관없이 모두 보여 준다
       inScope = function () { return true; };
     } else {
       inScope = function (e) { return e.start <= me && endOf(e) >= ms; };
     }
     var items = shown().filter(inScope).sort(byDeadline);
     renderDupPick(dup);
+    renderGpaPick(gpa, inScope);
     var base = dup ? baseEvent() : null;
     if (base) items = items.filter(function (e) { return favKey(e) !== state.base; });
     if (dup) title = base ? "함께 받을 수 있는지 보기" : "중복 조건별 장학금 " + items.length + "건";
+    else if (gpa) title = state.band ? "평점 " + state.band.name + " 장학금 " + items.length + "건" : "내 성적으로 찾기";
     else if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : fav ? "관심 장학 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
     $("agendaTitle").textContent = title;
+    if (gpa && !state.band) {
+      var ask = document.createElement("li");
+      ask.className = "empty"; ask.textContent = "위에서 내 평점 구간을 눌러 주세요.";
+      list.appendChild(ask);
+      return;
+    }
     if (!items.length) {
       var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
@@ -383,9 +435,9 @@
       list.appendChild(li0);
       return;
     }
-    if (!dup) { items.forEach(addItem); return; }
-    (base ? DUP_PAIR_GROUPS : DUP_GROUPS).forEach(function (g) {
-      var inGroup = items.filter(function (e) { return (base ? pairOf(base, e) : dupOf(e).rule) === g[0]; });
+    if (!dup && !gpa) { items.forEach(addItem); return; }
+    (gpa ? GPA_GROUPS : base ? DUP_PAIR_GROUPS : DUP_GROUPS).forEach(function (g) {
+      var inGroup = items.filter(function (e) { return (gpa ? gpaFit(e, state.band) : base ? pairOf(base, e) : dupOf(e).rule) === g[0]; });
       if (!inGroup.length) return;
       var h = document.createElement("li"); h.className = "grp";
       var ht = document.createElement("h4"); ht.textContent = g[1] + " " + inGroup.length + "건";
@@ -410,7 +462,7 @@
       var m = document.createElement("div"); m.className = "a-meta";
       m.textContent = fmtRange(ev) + " · " + STATUS_LABEL[st] + (ev.org ? " · " + ev.org : "");
       b.appendChild(t); b.appendChild(m);
-      var note = dup ? dupOf(ev).note : "";
+      var note = dup ? dupOf(ev).note : gpa ? (gpaOf(ev) || {}).text : "";
       if (note) { var dn = document.createElement("div"); dn.className = "a-dup"; dn.textContent = note; b.appendChild(dn); }
       b.addEventListener("click", function () { openDetail(ev); });
       li.appendChild(b);
@@ -448,6 +500,33 @@
     var info = $("dupInfo"), d = base && dupOf(base);
     info.hidden = !base;
     info.textContent = base ? "이 장학금의 조건: " + DUP_LABEL[d.rule] + (d.note ? ". " + d.note : "") : "";
+  }
+
+  // 성적으로 찾기: 구간별로 조건을 충족하는 장학금 수를 막대로 보여 준다. 초점을 잃지 않도록 버튼은 한 번만 만든다
+  GPA_BANDS.forEach(function (band) {
+    var b = document.createElement("button"); b.type = "button";
+    ["n", "col", "lb"].forEach(function (c) { var s = document.createElement("span"); s.className = c; b.appendChild(s); });
+    b.lastChild.textContent = band.label;
+    b.addEventListener("click", function () { state.band = state.band === band ? null : band; render(); });
+    $("gpaBars").appendChild(b);
+  });
+  function renderGpaPick(on, inScope) {
+    $("gpaPick").hidden = !on;
+    if (!on) return;
+    var list = state.events.filter(function (e) { return matchesQ(e) && inScope(e) && (state.showPast || statusOf(e) !== "past"); });
+    function count(band, fit) { return list.filter(function (e) { return gpaFit(e, band) === fit; }).length; }
+    var counts = GPA_BANDS.map(function (band) { return count(band, "y"); });
+    var top = Math.max.apply(null, counts.concat(1));
+    GPA_BANDS.forEach(function (band, i) {
+      var b = $("gpaBars").children[i];
+      b.children[0].textContent = counts[i];
+      b.children[1].style.height = 4 + Math.round(counts[i] / top * 52) + "px";
+      b.setAttribute("aria-pressed", String(state.band === band));
+      b.setAttribute("aria-label", "평점 " + band.name + ", 성적 조건 충족 " + counts[i] + "건");
+    });
+    var out = state.band ? count(state.band, "n") : 0;
+    $("gpaInfo").hidden = !out;
+    $("gpaInfo").textContent = "성적 기준에 못 미치는 " + out + "건은 뺐어요.";
   }
 
   // 창이 열리면 뒤 페이지의 스크롤바가 사라지므로(style.css), 그 폭만큼 채워 화면이 옆으로 밀리지 않게 한다
@@ -503,6 +582,7 @@
     row("상태", STATUS_LABEL[statusOf(ev)]);
     var dd = ddayOf(ev); if (dd) row("남은 기간", dd.text);
     row("구분", ev.category);
+    row("성적 조건", (gpaOf(ev) || { text: "공고 메모에 적혀 있지 않음" }).text);
     var du = dupOf(ev);
     row("중복 수혜", DUP_LABEL[du.rule] + (du.note ? "\n" + du.note : ""));
     row("기관", ev.org);
@@ -704,7 +784,7 @@
     if (!b) return;
     if (b.dataset.f === "dup") { openDup(null); return; }
     state.filter = b.dataset.f;
-    if (state.filter === "fav") {
+    if (state.filter === "fav" || state.filter === "gpa") {
       state.selected = null;
       if (window.matchMedia("(max-width: 860px)").matches) state.view = "list";
     }

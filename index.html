@@ -35,6 +35,7 @@
       <button type="button" data-f="t" aria-pressed="false">등록금 지원</button>
       <button type="button" data-f="n" aria-pressed="false">등록금 외 지원</button>
       <button type="button" data-f="u" id="uBtn" aria-pressed="false" hidden>분류 전</button>
+      <button type="button" data-f="gpa" aria-pressed="false">성적으로 찾기</button>
       <button type="button" data-f="dup" aria-pressed="false">함께 받기</button>
       <button type="button" data-f="fav" aria-pressed="false">★ 관심</button>
     </div>
@@ -79,6 +80,12 @@
       <label for="dupBase">기준 장학금을 고르면 함께 받을 수 있는 것끼리 묶어 드려요</label>
       <select id="dupBase"></select>
       <p id="dupInfo" hidden></p>
+    </div>
+    <div class="dup-pick" id="gpaPick" hidden>
+      <p class="pick-label" id="gpaLabel">내 평점 구간을 눌러 보세요 (4.5 만점)</p>
+      <div class="gpa-bars" id="gpaBars" role="group" aria-labelledby="gpaLabel"></div>
+      <p>막대는 성적 조건을 충족하는 장학금 수예요. 고른 성적은 저장되지 않아요.</p>
+      <p id="gpaInfo" role="status" hidden></p>
     </div>
     <ul id="agendaList"></ul>
   </aside>
