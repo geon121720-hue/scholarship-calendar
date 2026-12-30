@@ -306,7 +306,7 @@
     var hasU = state.events.some(function (e) { return !e.category && (state.showPast || statusOf(e) !== "past"); });
     if (state.filter === "u" && !hasU) state.filter = "all";
     $("filters").hidden = !state.events.length && !favs.length;
-    Array.prototype.forEach.call(document.querySelectorAll('#filters [data-f="t"], #filters [data-f="n"]'), function (b) { b.hidden = !state.hasCat; });
+    $("catSeg").hidden = !state.hasCat;
     $("favLabel").textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
     $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && !state.hasCat;
     $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
@@ -819,6 +819,7 @@
     var b = e.target.closest("[data-v]");
     if (!b) return;
     state.view = b.dataset.v;
+    showMenu(false);
     render();
   });
   $("prev2").addEventListener("click", function () { go(-1); });

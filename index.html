@@ -26,14 +26,12 @@
 
 <section class="toolbar-wrap" aria-label="보기 설정">
   <div class="toolbar" id="toolbar">
-    <div class="view-toggle" id="viewToggle" role="group" aria-label="보기 방식">
-      <button type="button" data-v="list" aria-pressed="true">목록</button>
-      <button type="button" data-v="cal" aria-pressed="false">달력</button>
-    </div>
-    <div class="filters" id="filters" role="group" aria-label="장학 구분" hidden>
-      <button type="button" data-f="all" aria-pressed="true">전체</button>
-      <button type="button" data-f="t" aria-pressed="false">등록금 지원</button>
-      <button type="button" data-f="n" aria-pressed="false">등록금 외 지원</button>
+    <div class="filters" id="filters" hidden>
+      <div class="seg" id="catSeg" role="group" aria-label="장학 구분">
+        <button type="button" data-f="all" aria-pressed="true">전체</button>
+        <button type="button" data-f="t" aria-pressed="false">등록금 지원</button>
+        <button type="button" data-f="n" aria-pressed="false">등록금 외 지원</button>
+      </div>
       <button type="button" class="chip" id="modeChip" hidden></button>
       <button type="button" class="chip" id="pastChip" aria-label="지난 일정 보기 끄기" hidden>지난 일정 ✕</button>
     </div>
@@ -48,6 +46,10 @@
         <button type="button" data-f="fav" aria-pressed="false"><b id="favLabel">★ 관심</b><span>별표해 둔 장학금 모아 보기</span></button>
         <button type="button" data-f="u" id="uBtn" aria-pressed="false" hidden><b>분류 전</b><span>구분이 아직 없는 장학금</span></button>
         <label class="switch"><input type="checkbox" id="showPast"><span>지난 일정 보기</span></label>
+      </div>
+      <div class="seg view-toggle" id="viewToggle" role="group" aria-label="보기 방식">
+        <button type="button" data-v="list" aria-pressed="true">목록</button>
+        <button type="button" data-v="cal" aria-pressed="false">달력</button>
       </div>
     </div>
     <p class="filters-note" id="filtersNote" hidden>등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요.</p>
