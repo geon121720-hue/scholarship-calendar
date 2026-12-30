@@ -1,0 +1,23 @@
+# 수집 작업용 임시 데이터 (시트에 붙여넣기용, 저장소에 올리지 않음)
+kookmin-scholarships.tsv
+*.tsv
+
+# 비밀 값·로컬 설정 (저장소가 공개이므로 절대 올리지 않는다)
+.env
+.env.*
+*.pem
+*.key
+.clasprc.json
+.claude/settings.local.json
+
+# OS·편집기
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 임시 파일
+*.log
+*.tmp
+node_modules/
