@@ -55,7 +55,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .brand-mark img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #fff; box-shadow: 0 4px 12px rgba(226,110,40,.25); }
 .brand-mark.has-logo { width: 46px; height: 46px; }
 .brand-mark.has-logo::before, .brand-mark.has-logo::after, .brand-mark.has-logo b { display: none; }
-.top-sub { margin: 8px 0 0; color: #7a5f4a; font-size: 15px; }
 
 .banner { max-width: 1100px; margin: 14px auto 0; padding: 10px 14px; background: #fff3d6; border: 1px solid #f3d99a; border-radius: 12px; font-size: 13px; }
 .banner.err { background: #ffe5e5; border-color: #f2b8b8; }
