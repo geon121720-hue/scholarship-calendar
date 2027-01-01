@@ -12,7 +12,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false, base: null, band: null };
   var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
-  var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
+  var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "둘 다 지원";
   var ACT_KINDS = ["서포터즈", "기자단", "봉사", "체험"]; // 대외활동 종류. 봉사에는 멘토링, 체험에는 기업 체험·탐방·기획단이 들어간다
   var WORD = ACT ? "대외활동" : "장학";
   ACT_KINDS.forEach(function (k) { CAT_SHORT[k] = k; });
@@ -339,8 +339,8 @@
     $("filters").hidden = !state.events.length && !favs.length;
     $("catSeg").hidden = !state.hasCat;
     $("finders").hidden = ACT || !state.events.length;
-    $("favLabel").textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
-    $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && (ACT || !state.hasCat);
+    $("favLabel").textContent = "관심" + (favs.length ? " " + favs.length : "");
+    $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && (ACT || !state.hasCat || ["t", "n"].indexOf(state.filter) < 0);
     $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
       : state.filter === "gpa" ? "공고에 적힌 성적 기준만 비교해요. 직전 학기인지 전체 평점인지는 공고마다 다르니 꼭 확인하세요."
       : state.filter !== "fav" ? "등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요."
@@ -348,10 +348,10 @@
         : "이 브라우저에는 저장할 수 없어서, 창을 닫으면 관심 표시가 사라져요.";
     $("uBtn").hidden = !hasU;
     Array.prototype.forEach.call(document.querySelectorAll("#toolbar [data-f]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)); });
-    // 메뉴 안에 있는 기능을 켜 두면, 메뉴가 닫혀도 보이도록 ✕ 표시를 기본 버튼 옆에 둔다
+    // 메뉴 안에 있는 기능을 켜 두면, 메뉴가 닫혀도 보이도록 X 칩을 기본 버튼 옆에 둔다
     var mode = document.querySelector('#funcMenu [data-f="' + state.filter + '"] b');
     $("modeChip").hidden = !mode;
-    $("modeChip").textContent = mode ? mode.textContent + " ✕" : "";
+    $("modeText").textContent = mode ? mode.textContent : "";
     $("modeChip").setAttribute("aria-label", mode ? mode.textContent + " 끄기" : "");
     $("pastChip").hidden = !state.showPast;
     Array.prototype.forEach.call(document.querySelectorAll("#viewToggle [data-v]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === state.view)); });
@@ -469,7 +469,7 @@
       var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
       li0.className = "empty";
-      li0.textContent = ACT && !state.fresh && $("errBanner").hidden ? "대외활동을 불러오는 중이에요." : fav && !favs.length ? "아직 관심 표시한 " + (ACT ? "활동이" : "장학이") + " 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
+      li0.textContent = ACT && !state.fresh && $("errBanner").hidden ? "대외활동을 불러오는 중이에요." : fav && !favs.length ? "아직 관심 표시한 " + (ACT ? "활동이" : "장학이") + " 없어요. 목록에서 별을 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
       list.appendChild(li0);
       return;
     }
@@ -586,7 +586,7 @@
   function renderDetailFav() {
     var on = isFav(currentDetail), b = $("dFav");
     b.setAttribute("aria-pressed", String(on));
-    b.textContent = on ? "★ 관심 표시됨" : "☆ 관심 표시";
+    $("dFavText").textContent = on ? "관심 표시됨" : "관심 표시";
   }
   $("dFav").addEventListener("click", function () {
     if (!currentDetail) return;

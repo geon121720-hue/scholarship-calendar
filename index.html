@@ -8,8 +8,9 @@
 <meta name="theme-color" content="#ff9d5c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20270101c">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css?v=20270101d">
 </head>
 <body>
 <header class="top">
@@ -39,8 +40,8 @@
         <button type="button" data-f="t" aria-pressed="false">등록금 지원</button>
         <button type="button" data-f="n" aria-pressed="false">등록금 외 지원</button>
       </div>
-      <button type="button" class="chip" id="modeChip" hidden></button>
-      <button type="button" class="chip" id="pastChip" aria-label="지난 일정 보기 끄기" hidden>지난 일정 ✕</button>
+      <button type="button" class="chip" id="modeChip" hidden><span id="modeText"></span><svg class="ic ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="chip" id="pastChip" aria-label="지난 일정 보기 끄기" hidden>지난 일정<svg class="ic ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="finders" id="finders" role="group" aria-label="나에게 맞는 장학 찾기">
       <button type="button" data-f="gpa" aria-pressed="false">내 성적으로 찾기</button>
@@ -52,7 +53,7 @@
       </label>
       <span class="sr-only" id="qHint">누르면 바로 아래에 기능 메뉴가 열려요.</span>
       <div class="func-menu" id="funcMenu" role="group" aria-label="기능" hidden>
-        <button type="button" data-f="fav" aria-pressed="false"><b id="favLabel">★ 관심</b><span>별표해 둔 장학금 모아 보기</span></button>
+        <button type="button" data-f="fav" aria-pressed="false"><b id="favLabel">관심</b><span>별표해 둔 장학금 모아 보기</span></button>
         <button type="button" data-f="u" id="uBtn" aria-pressed="false" hidden><b>분류 전</b><span>구분이 아직 없는 장학금</span></button>
         <label class="switch"><input type="checkbox" id="showPast"><span>지난 일정 보기</span></label>
       </div>
@@ -125,7 +126,7 @@
     <div class="cal-add" id="dCalAdd" hidden></div>
     <div class="dlg-actions">
       <button type="button" class="danger-btn" id="dDelete" hidden>삭제</button>
-      <button type="button" class="ghost-btn fav-btn" id="dFav" aria-pressed="false">☆ 관심 표시</button>
+      <button type="button" class="ghost-btn fav-btn" id="dFav" aria-pressed="false"><svg class="ic ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><span id="dFavText">관심 표시</span></button>
       <span class="spacer"></span>
       <button class="ghost-btn" value="close">닫기</button>
     </div>
@@ -190,6 +191,6 @@
 </dialog>
 
 <script src="config.js"></script>
-<script src="app.js?v=20270101c"></script>
+<script src="app.js?v=20270101d"></script>
 </body>
 </html>
