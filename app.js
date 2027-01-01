@@ -5,19 +5,25 @@
   var DEMO = !API || /[?&]demo\b/.test(location.search);
   var CACHE_KEY = "scholar_events_cache_v1";
   var DEMO_KEY = "scholar_demo_events_v1";
-  var FAV_KEY = DEMO ? "scholar_demo_favorites_v1" : "scholar_favorites_v1";
+  // 같은 화면을 두 달력이 함께 쓴다: 기본은 장학소식, 주소에 ?page=activity 가 붙으면 대외활동
+  var ACT = /[?&]page=activity\b/.test(location.search);
+  var FAV_KEY = (DEMO ? "scholar_demo_favorites_v1" : "scholar_favorites_v1") + (ACT ? "_activity" : "");
 
   var $ = function (id) { return document.getElementById(id); };
   var state = { events: [], year: 0, month: 0, selected: null, password: null, filter: "all", hasCat: false, q: "", showPast: false, view: "cal", updatedAt: "", fresh: false, base: null, band: null };
   var CAT_T = "등록금지원", CAT_N = "등록금외지원", CAT_B = "등록금지원+등록금외지원";
   var CAT_SHORT = {}; CAT_SHORT[CAT_T] = "등록금"; CAT_SHORT[CAT_N] = "등록금 외"; CAT_SHORT[CAT_B] = "등록금+외";
-  function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
+  var ACT_KINDS = ["서포터즈", "기자단", "봉사", "체험"]; // 대외활동 종류. 봉사에는 멘토링, 체험에는 기업 체험·탐방·기획단이 들어간다
+  var WORD = ACT ? "대외활동" : "장학";
+  ACT_KINDS.forEach(function (k) { CAT_SHORT[k] = k; });
+  function cleanCat(v) { v = String(v || "").replace(/\s+/g, ""); if (ACT) return ACT_KINDS.indexOf(v) >= 0 ? v : ""; return v === CAT_T || v === CAT_N || v === CAT_B ? v : ""; }
   // 구분 필터: t=등록금 지원, n=등록금 외 지원, u=분류 전, fav=관심 표시한 장학, dup=함께 받기, gpa=성적으로 찾기. 둘 다 해당하는 장학은 t·n 양쪽에 표시
   function matches(ev) {
     var f = state.filter;
     if (f === "all" || f === "fav" || f === "dup") return true;
     if (f === "gpa") return !state.band || gpaFit(ev, state.band) !== "n";
     if (f === "u") return !ev.category;
+    if (ACT) return ev.category === f;
     if (ev.category === CAT_B) return true;
     return f === "t" ? ev.category === CAT_T : ev.category === CAT_N;
   }
@@ -83,8 +89,25 @@
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
 
   /* ---------- 데이터 ---------- */
+  /* 대외활동도 같은 시트(events 탭)에 적는다. memo 맨 앞의 "[대외활동: 종류 | 접수 시작 ~ 마감 | 확인 날짜]" 로 구분한다. (형식은 README 참고)
+     start 칸에는 날짜 대신 "대외활동"이라고 적는다 → 날짜가 없는 행은 장학 위젯과 예전 화면이 건너뛰므로 장학금으로 섞이지 않는다. */
+  var ACT_RE = /^\s*\[\s*대외활동\s*[::]([^\]]*)\]\s*/;
+  function forPage(list) {
+    return (list || []).map(function (e) {
+      var m = e && ACT_RE.exec(e.memo || "");
+      if (!ACT) return m || !e || e.category === "대외활동" ? null : e;
+      if (!m) return null;
+      var part = m[1].split("|"), days = (part[1] || "").match(/\d{4}-\d{2}-\d{2}/g) || [], seen = /\d{4}-\d{2}-\d{2}/.exec(part[2] || "");
+      return Object.assign({}, e, { category: part[0], start: days[0] || "", end: days[1] || "", checked: seen ? seen[0] : "", memo: e.memo.slice(m[0].length) });
+    }).filter(Boolean);
+  }
+
   function sampleEvents() {
     var t = todayIso();
+    if (ACT) return forPage([
+      { id: "a1", title: "이공계 대학생 기자단 모집", org: "○○협회", link: "", memo: "[대외활동: 기자단 | " + addDays(t, -5) + " ~ " + addDays(t, 2) + " | 확인 " + t + "] 샘플 데이터입니다. 이공계 재학생." },
+      { id: "a2", title: "대학생 교육봉사단 모집", org: "○○재단", link: "", memo: "[대외활동: 봉사 | " + addDays(t, -2) + " ~ " + addDays(t, 12) + " | 확인 " + t + "] 샘플 데이터입니다. 재학생·휴학생." }
+    ]);
     return [
       { id: "s1", title: "국가장학금 1차 신청", start: addDays(t, -5), end: addDays(t, 2), org: "한국장학재단", link: "https://www.kosaf.go.kr", memo: "샘플 데이터입니다. 직전학기 성적 80점 이상. [중복: 등록금 범위 내 | 등록금] 등록금 범위 안에서 다른 장학금과 함께 받을 수 있어요.", category: CAT_T },
       { id: "s2", title: "교내 성적우수 장학금 신청", start: addDays(t, 3), end: addDays(t, 14), org: "학생지원팀", link: "", memo: "샘플 데이터입니다. 직전학기 평점 3.5/4.5 이상.", category: CAT_B },
@@ -104,7 +127,7 @@
     return (list || []).map(function (e) { return e && Object.assign({}, e, { start: toIso(e.start), end: toIso(e.end) }); }).filter(function (e) { return e && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.start); })
       .map(function (e) {
         var end = /^\d{4}-\d{2}-\d{2}$/.test(e.end) && e.end >= e.start ? e.end : "";
-        return { id: String(e.id), title: String(e.title), start: e.start, end: end, org: String(e.org || ""), link: String(e.link || ""), memo: String(e.memo || ""), category: cleanCat(e.category) };
+        return { id: String(e.id), title: String(e.title), start: e.start, end: end, org: String(e.org || ""), link: String(e.link || ""), memo: String(e.memo || ""), category: cleanCat(e.category), checked: String(e.checked || "") };
       })
       .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
   }
@@ -277,7 +300,7 @@
     if (DEMO) {
       $("demoBanner").hidden = false;
       var raw = null;
-      try { raw = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) {}
+      if (!ACT) try { raw = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) {}
       state.events = normalize(raw || sampleEvents());
       state.fresh = true;
       syncFavs();
@@ -285,14 +308,15 @@
       return Promise.resolve();
     }
     // 캐시를 먼저 보여 주고, 최신 데이터로 갱신한다.
-    try { var c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c) { state.events = normalize(c); render(); } } catch (e) {}
+    try { var c = JSON.parse(localStorage.getItem(CACHE_KEY)); if (c) { state.events = normalize(forPage(c)); render(); } } catch (e) {}
     return fetch(API).then(function (r) { return r.json(); }).then(function (data) {
       if (!data.ok) throw new Error(data.error || "load_failed");
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data.events)); } catch (e) {}
-      state.events = normalize(data.events);
+      state.events = normalize(forPage(data.events));
       state.fresh = true;
       syncFavs();
-      state.updatedAt = /^\d{4}-\d{2}-\d{2}$/.test(data.updatedAt || "") ? data.updatedAt : "";
+      state.updatedAt = ACT ? state.events.reduce(function (d, e) { return e.checked > d ? e.checked : d; }, "")
+        : /^\d{4}-\d{2}-\d{2}$/.test(data.updatedAt || "") ? data.updatedAt : "";
       $("errBanner").hidden = true;
       render();
     }).catch(function () {
@@ -313,9 +337,9 @@
     if (state.filter === "u" && !hasU) state.filter = "all";
     $("filters").hidden = !state.events.length && !favs.length;
     $("catSeg").hidden = !state.hasCat;
-    $("finders").hidden = !state.events.length;
+    $("finders").hidden = ACT || !state.events.length;
     $("favLabel").textContent = "★ 관심" + (favs.length ? " " + favs.length : "");
-    $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && !state.hasCat;
+    $("filtersNote").hidden = ["fav", "dup", "gpa"].indexOf(state.filter) < 0 && (ACT || !state.hasCat);
     $("filtersNote").textContent = state.filter === "dup" ? "공고에서 확인한 내용이에요. 조건을 어기면 장학금을 돌려줘야 할 수 있으니, 신청 전에 각 재단 공고를 꼭 확인하세요."
       : state.filter === "gpa" ? "공고에 적힌 성적 기준만 비교해요. 직전 학기인지 전체 평점인지는 공고마다 다르니 꼭 확인하세요."
       : state.filter !== "fav" ? "등록금·등록금 외 두 성격을 모두 가진 장학은 양쪽에 표시돼요."
@@ -432,7 +456,7 @@
     if (base) items = items.filter(function (e) { return favKey(e) !== state.base; });
     if (dup) title = base ? "함께 받을 수 있는지 보기" : "중복 조건별 장학금 " + items.length + "건";
     else if (gpa) title = state.band ? "평점 " + state.band.name + " 장학금 " + items.length + "건" : "내 성적으로 찾기";
-    else if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : fav ? "관심 장학 " + items.length + "건" : (state.month + 1) + "월 장학 소식 " + items.length + "건";
+    else if (!state.selected) title = q ? "검색 결과 " + items.length + "건" : fav ? "관심 " + WORD + " " + items.length + "건" : (state.month + 1) + (ACT ? "월 대외활동 " : "월 장학 소식 ") + items.length + "건";
     $("agendaTitle").textContent = title;
     if (gpa && !state.band) {
       var ask = document.createElement("li");
@@ -444,7 +468,7 @@
       var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
       li0.className = "empty";
-      li0.textContent = fav && !favs.length ? "아직 관심 표시한 장학이 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
+      li0.textContent = fav && !favs.length ? "아직 관심 표시한 " + (ACT ? "활동이" : "장학이") + " 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
       list.appendChild(li0);
       return;
     }
@@ -598,20 +622,23 @@
       } else { dd.textContent = v; }
       wrap.appendChild(dt); wrap.appendChild(dd); dl.appendChild(wrap);
     }
-    row("기간", fmtRange(ev));
+    row(ACT ? "접수" : "기간", fmtRange(ev));
     row("상태", STATUS_LABEL[statusOf(ev)]);
     var dd = ddayOf(ev); if (dd) row("남은 기간", dd.text);
-    row("구분", ev.category);
-    row("성적 조건", (gpaOf(ev) || { text: "공고 메모에 적혀 있지 않음" }).text);
+    row(ACT ? "종류" : "구분", ev.category);
     var du = dupOf(ev);
-    row("중복 수혜", DUP_LABEL[du.rule] + (du.note ? "\n" + du.note : ""));
-    row("기관", ev.org);
+    if (!ACT) {
+      row("성적 조건", (gpaOf(ev) || { text: "공고 메모에 적혀 있지 않음" }).text);
+      row("중복 수혜", DUP_LABEL[du.rule] + (du.note ? "\n" + du.note : ""));
+    }
+    row(ACT ? "주최" : "기관", ev.org);
     row("링크", ev.link, true);
     row("메모", memoText(ev));
+    if (ev.checked) row("확인한 날", fmt(ev.checked));
     addCalButtons(ev);
     if (ev.gone) row("안내", "지금은 목록에서 내려간 공고예요. 저장해 둔 내용이라 실제와 다를 수 있어요.");
     renderDetailFav();
-    var mates = ev.gone || statusOf(ev) === "past" || du.rule === "unknown" ? 0 : state.events.filter(function (e) {
+    var mates = ACT || ev.gone || statusOf(ev) === "past" || du.rule === "unknown" ? 0 : state.events.filter(function (e) {
       return favKey(e) !== favKey(ev) && statusOf(e) !== "past" && "yc".indexOf(pairOf(ev, e)) >= 0;
     }).length;
     $("dDup").hidden = !mates;
@@ -642,7 +669,7 @@
     lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsEsc("마감 하루 전: " + ev.title), "TRIGGER:-P1D", "END:VALARM", "END:VEVENT", "END:VCALENDAR");
     var url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }));
     var a = document.createElement("a");
-    a.href = url; a.download = "scholarship-" + ev.id + ".ics";
+    a.href = url; a.download = (ACT ? "activity-" : "scholarship-") + ev.id + ".ics";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
@@ -667,6 +694,7 @@
 
   /* ---------- 관리자 ---------- */
   function openPw() {
+    if (ACT) return; // 입력 창과 서버는 장학금 전용이다. 대외활동은 시트에서 고친다
     if (state.password) { openAdd(); return; }
     $("pwInput").value = ""; $("pwMsg").textContent = "";
     openDlg("pwDlg");
@@ -846,7 +874,32 @@
     render();
   });
 
+  /* ---------- 대외활동 화면: 같은 index.html의 글자와 구분 버튼만 바꾼다 ---------- */
+  function setUpActivityPage() {
+    document.title = "대외활동 캘린더";
+    document.querySelector(".brand h1").textContent = $("logo").title = "대외활동 캘린더";
+    Array.prototype.forEach.call(document.querySelectorAll(".pages a"), function (a) {
+      if (a.dataset.page === "activity") a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    var seg = $("catSeg");
+    seg.setAttribute("aria-label", "활동 종류");
+    seg.style.setProperty("--n", ACT_KINDS.length + 1);
+    seg.classList.add("seg-kinds");
+    while (seg.children.length > 1) seg.lastChild.remove();
+    ACT_KINDS.forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button"; b.dataset.f = k; b.textContent = k; b.setAttribute("aria-pressed", "false");
+      seg.appendChild(b);
+    });
+    document.querySelector(".search .sr-only").textContent = "대외활동 검색";
+    document.querySelector('#funcMenu [data-f="fav"] span').textContent = "별표해 둔 활동 모아 보기";
+    document.querySelector('#funcMenu [data-f="u"] span').textContent = "종류가 아직 없는 활동";
+    document.querySelector(".agenda").setAttribute("aria-label", "대외활동 목록");
+    document.querySelector(".foot-note").firstChild.textContent = "공고 모음 사이트에서 찾은 활동이에요. 신청 전 반드시 주최 기관의 공식 공지를 확인하세요.";
+  }
+
   /* ---------- 시작 ---------- */
+  if (ACT) setUpActivityPage();
   favs = readFavs();
   var now = new Date();
   state.year = now.getFullYear(); state.month = now.getMonth();
