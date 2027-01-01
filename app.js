@@ -323,6 +323,7 @@
       var b = $("errBanner");
       b.textContent = "최신 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." + (state.events.length ? " (저장된 이전 정보를 표시 중)" : "");
       b.hidden = false;
+      if (ACT) render(); // "불러오는 중" 안내를 지운다
     });
   }
 
@@ -468,7 +469,7 @@
       var hiddenPast = !state.showPast && pool().some(function (e) { return statusOf(e) === "past" && matches(e) && matchesQ(e) && inScope(e); });
       var li0 = document.createElement("li");
       li0.className = "empty";
-      li0.textContent = fav && !favs.length ? "아직 관심 표시한 " + (ACT ? "활동이" : "장학이") + " 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
+      li0.textContent = ACT && !state.fresh && $("errBanner").hidden ? "대외활동을 불러오는 중이에요." : fav && !favs.length ? "아직 관심 표시한 " + (ACT ? "활동이" : "장학이") + " 없어요. 목록에서 ☆를 누르면 여기에 모여요." : hiddenPast ? "종료된 일정만 있어요. 검색창을 누르고 ‘지난 일정 보기’를 켜면 볼 수 있어요." : (q ? "검색 결과가 없습니다." : "등록된 일정이 없습니다.");
       list.appendChild(li0);
       return;
     }
